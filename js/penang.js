@@ -78,7 +78,7 @@ BUILD.Y = (x, z) => calmSeed(() => {
 const MAMAK = [40, 120]; let telly = null;
 BUILD.V = (x, z) => calmSeed(() => {
   flat('ground', x, z, 62, 62, .17, '#8f8b82'); tower('flat', x, z + 21, 52, 12, 34, '#e6ddc8'); const n = z - 16, green = '#1f6b4a';
-  for (const a of [-20, -7, 7, 20]) for (const b of [-10, 0]) { cyl('plain', x + a, 0, n + b, .16, 4.5, '#d8d4c8', 'cyl8'); solid(x + a, n + b, .4, .4, 4.5); } box('plain', x, 0, n + 10.4, 43, 4.6, .4, '#efe6cf'); solid(x, n + 11.5, 43, 2.4, 5);
+  for (const a of [-20, -7, 7, 20]) for (const b of [-10, 0]) { cyl('plain', x + a, 0, n + b, .16, 4.5, '#d8d4c8', 'cyl8'); solid(x + a, n + b, .4, .4, 4.5); } box('plain', x, 0, n + 10.4, 43, 4.6, .4, '#efe6cf'); solid(x, n + 10.5, 43, .8, 5);
   for (const [a, b, h0, h1] of [[-11.5, 0, 4.3, 5.4], [0, 11.5, 5.4, 4.5]]) { quad('gloss', [x - 22, h0, n + a], [x - 22, h1, n + b], [x + 22, h1, n + b], [x + 22, h0, n + a], undefined, '#9fb0ae'); quad('gloss', [x + 22, h0 - .06, n + a], [x + 22, h1 - .06, n + b], [x - 22, h1 - .06, n + b], [x - 22, h0 - .06, n + a], undefined, '#6f7d7b'); }
   for (let i = -21; i <= 21; i += 1.5) beam(B('gloss'), [x + i, 4.36, n - 11.5], [x + i, 5.46, n], .06, .05, '#b7c4c2'); for (let i = -2; i <= 2; i++) for (const b of [-6, 2]) box('glow', x + i * 8, 4.35, n + b, 1.6, .06, .12, '#f4fbff');
   const N = ['NASI KANDAR', 'ROTI CANAI', 'TEH TARIK', 'NASI LEMAK'], C = ['#1f6b4a', '#b3261e', '#2b6cb0', '#c05a12'];

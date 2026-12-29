@@ -206,7 +206,9 @@ const muralSpots = [];
 /* ---------- street furniture and plants ---------- */
 /* builds something at the origin, then moves and turns everything it made: shapes, signs, lamps and solid walls */
 function placed(x, z, ry, f, y = 0) {
-  const at = {}, s0 = signs.length, l0 = lamps.length, was = OFF, S = Math.sin(ry), K = Math.cos(ry); for (const k in batches) at[k] = batches[k].n; OFF = { x, z, ry, y }; f(); OFF = was;
+  const at = {}, s0 = signs.length, l0 = lamps.length, was = OFF, S = Math.sin(ry), K = Math.cos(ry); for (const k in batches) at[k] = batches[k].n; OFF = { x, z, ry, y };
+  if (was) { const k = was.k || 1, X = x * k, Z = z * k + (was.kz || 0), s = Math.sin(was.ry), c = Math.cos(was.ry); OFF = { x: was.x + X * c + Z * s, z: was.z - X * s + Z * c, ry: ry + was.ry, y: y * k + was.y, k: was.k, kz: 0 }; }   // a part of something that is itself being placed
+  f(); OFF = was;
   for (const k in batches) batches[k].move(at[k] || 0, x, y, z, ry);
   for (let i = s0; i < signs.length; i++) { const q = signs[i].position, a = q.x, c = q.z; q.set(x + a * K + c * S, q.y + y, z - a * S + c * K); signs[i].rotation.y += ry; }
   for (let i = l0; i < lamps.length; i++) { const q = lamps[i], a = q[0], c = q[2]; q[0] = x + a * K + c * S; q[2] = z - a * S + c * K; q[1] += y; q[3] += y; }
@@ -311,7 +313,7 @@ const BUILD = {
   S(x, z) {                                            // motor workshop: drive in to respray
     flat('ground', x, z, 62, 62, .17, '#74736d'); box('plain', x, 0, z - 8, 40, 7, 14, '#d9d2c0'); solid(x, z - 8, 40, 14, 8); box('plain', x, 7, z - 6, 43, .7, 20, '#1d6f5c');
     for (const i of [-12, 0, 12]) box('plain', x + i, 0, z - .8, 8, 5, .2, i ? '#53616a' : '#25201c'); sign('AH SENG MOTOR', x, 9.4, z + 4, 26, 3.6, 0, '#f4b41a', '#8c1c13');
-    box('plain', x + 22, 4.6, z + 18, 14, .6, 10, '#d8412f'); for (const s of [-5, 5]) { cyl('plain', x + 22 + s, 0, z + 18, .25, 4.7, '#eee', 'cyl8'); box('plain', x + 22 + s * .4, 0, z + 18, .9, 1.7, .6, '#f3efe6'); } solid(x + 22, z + 18, 11, 1, 5);
+    box('plain', x + 22, 4.6, z + 18, 14, .6, 10, '#d8412f'); for (const s of [-5, 5]) { cyl('plain', x + 22 + s, 0, z + 18, .25, 4.7, '#eee', 'cyl8'); box('plain', x + 22 + s * .4, 0, z + 18, .9, 1.7, .6, '#f3efe6'); } for (const s of [-5, 5]) { solid(x + 22 + s, z + 18, .5, .5, 5); solid(x + 22 + s * .4, z + 18, .9, .7, 1.7); }
     for (let i = 0; i < 5; i++) add(B('plain'), GEO.cyl, mat(x - 24, .25 + i * .3, z + 6, .5, .28, .5), '#222');
   },
   C(x, z) { tower('tower', x, z - 6, 44, 24, 18, '#dfe8f2'); box('plain', x, 13, z + 6.2, 44, 2, .3, '#1e4fa3'); sign('POLIS', x, 9, z + 6.4, 14, 4, 0, '#1e3f8a', '#ffffff'); flat('ground', x, z + 18, 58, 18, .19, '#5c6063'); },

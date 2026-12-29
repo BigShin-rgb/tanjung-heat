@@ -243,6 +243,7 @@ function buildTourist(scene) {
   /* petrol stations and bus stops */
   for (const s of PUMPS) buildStation(s);
   for (const s of BUSTOPS) placeStop(s); for (const [x, z] of SHELTERS) { const s = { n: '', x, z }; placeStop(s); if (BUSTOPS.some(o => hyp(o.sx - s.sx, o.sz - s.sz) < 26)) continue; s.n = roadName(s.bx, s.bz) || 'Bus stop'; BUSTOPS.push(s); } for (const s of BUSTOPS) buildStop(s);
+  solid(-9.55, -46, .9, 4.6, 2.5);   // the narrow gap between the Komtar shelter and the wall behind it
   /* monkey trees */
   { let keep; TROOPS.forEach((tr, i) => { if (i === 2) keep = seed; for (const [x, z, s] of tr.trees) tree(x, z, Math.max(0, groundAt(x, z)), s); }); seed = keep; }   // the gate's trees leave the random row as it was
   /* stall keepers and a queue for the cendol */

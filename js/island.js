@@ -56,7 +56,7 @@ const ROADS = [
 const RAILS = [{ n: 'KTM', w: 4.4, p: [[1030, 60], [1030, 400], [1085, 480], [1190, 505], [1262, 535], [1290, 600], [1290, 690], [1292, 790], [1322, 1000], [1300, 1300], [1330, 1600], [1312, 1900], [1300, 2080], [1300, 2215]] }];
 /* level ground for the places you can visit: x, z, half width, half depth */
 const PADS = [[-740, 108, 36, 36], [-555, -300, 36, 36], [-266, -566, 28, 52], [-1160, 690, 44, 44], [-290, 985, 34, 36], [-830, 1440, 50, 26], [-770, 1480, 30, 30], [-600, 1165, 26, 24], [-1432, -438, 20, 20], [-345, 620, 26, 26], [-575, -151, 14, 12],
-  [1520, 760, 34, 30], [1348, 620, 30, 30], [-430, 1080, 28, 30], [-640, 1050, 30, 28], [-1210, -578, 27, 24], [-985, -745, 26, 24], [-1560, 470, 90, 120], [-1450, -107, 34, 30], [-1500, -535, 34, 20]];
+  [1520, 760, 34, 30], [1451, 701, 24, 24, 1], [1348, 620, 30, 30], [-430, 1080, 28, 30], [-640, 1050, 30, 28], [-1210, -578, 27, 24], [-985, -745, 26, 24], [-1560, 470, 90, 120], [-1450, -107, 34, 30], [-1500, -535, 34, 20]];
 
 let ISLE = null;
 function raiseIsland() {                                         // builds a ten-metre height grid from the outline, hills, roads and pads
@@ -87,7 +87,7 @@ function raiseIsland() {                                         // builds a ten
   const ALL = ROADS.concat(RAILS); for (const r of ALL) {
     const p = r.p, T = p.map((q, i) => { let a = 0, b = 0; for (const [m, n] of [[i - 1, i], [i, i + 1]]) if (p[m] && p[n]) { const l = hyp(p[n][0] - p[m][0], p[n][1] - p[m][1]); a += (p[n][0] - p[m][0]) / l; b += (p[n][1] - p[m][1]) / l; } const l = hyp(a, b) || 1; return [a / l, b / l]; }), s = r.s = []; r.w = r.w || 6.2;
     for (let i = 0; i + 1 < p.length; i++) { const l = hyp(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]), n = Math.max(1, Math.round(l / 6)); for (let k = i ? 1 : 0; k <= n; k++) { const t = k / n, a = t * t, b = a * t, h0 = 2 * b - 3 * a + 1, h1 = b - 2 * a + t, h2 = 3 * a - 2 * b, h3 = b - a, f = q => h0 * p[i][q] + h1 * T[i][q] * l + h2 * p[i + 1][q] + h3 * T[i + 1][q] * l, o = { x: f(0), z: f(1), y: 0 }; const c = k === 0 ? p[i] : k === n ? p[i + 1] : null; if (c && (seen[K(c)] > 1)) o.j = K(c); s.push(o); } }
-    s.forEach((q, i) => { q.y = q.j || (!r.hill && (!i || i === s.length - 1)) ? 0 : Math.max(0, h(q.x, q.z)) * (r.hill ? 1 : .8); }); const g = (r.g || .085) * 6; for (let i = 1; i < s.length; i++) s[i].y = Math.min(s[i].y, s[i - 1].y + g); for (let i = s.length - 2; i >= 0; i--) s[i].y = Math.min(s[i].y, s[i + 1].y + g);
+    s.forEach((q, i) => { q.y = q.j || PADS.some(p => p[4] && Math.abs(q.x - p[0]) < p[2] + 30 && Math.abs(q.z - p[1]) < p[3] + 30) || (!r.hill && (!i || i === s.length - 1)) ? 0 : Math.max(0, h(q.x, q.z)) * (r.hill ? 1 : .8); }); const g = (r.g || .085) * 6; for (let i = 1; i < s.length; i++) s[i].y = Math.min(s[i].y, s[i - 1].y + g); for (let i = s.length - 2; i >= 0; i--) s[i].y = Math.min(s[i].y, s[i + 1].y + g);
     for (let t = 0; t < 10; t++) for (let i = 1; i < s.length - 1; i++) if (!s[i].j) s[i].y = (s[i - 1].y + s[i].y * 2 + s[i + 1].y) / 4;
   }
   const W = new Float32Array(N), SW = new Float32Array(N), SY = new Float32Array(N);
