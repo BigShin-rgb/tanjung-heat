@@ -85,7 +85,7 @@ function trafficBrain(c, dt, player) {
   const see = (x, z, w, hl) => { const rx = x - c.x, rz = z - c.z, f = rx * s + rz * k, l = rx * k - rz * s; if (f > 0 && f < look + hl + c.T.L / 2 && Math.abs(l) < w) gap = Math.min(gap, f - hl - c.T.L / 2); };
   for (const o of cars) if (o !== c && Math.abs(o.x - c.x) < 24 && Math.abs(o.z - c.z) < 24) { if (c.ghost > 0 && !o.player) continue; if (o.dp && !o.player) { const f = (o.x - c.x) * s + (o.z - c.z) * k, l = (o.x - c.x) * k - (o.z - c.z) * s; if (f > -7 && f < 22 && Math.abs(l) < 4.5) { slim = true; want = Math.min(want, 5.5); } continue; } const par = Math.abs(Math.sin(o.h - c.h)); see(o.x, o.z, (c.T.W + o.T.W) / 2 * .95 + par * (o.T.L - o.T.W) * .32, lerp(o.T.L, o.T.W, par) / 2); }
   c.lo = lerp(c.lo ?? 3.3, c.loT || (bike ? (c.T.pedal && c.legs === 1 && t < 45 ? 3 : 1.35) : slim ? 1.45 : c.T.bus ? 3.6 : 3.3), Math.min(1, dt * 2.2));
-  if (!player.car && !player.trip) see(player.x, player.z, 1.6, .4); for (const p of crossers) if (p.state === 'cross' && p.t <= 0) see(p.x, p.z, 2, .8); if (gawkSlow(c)) want = Math.min(want, 2.6);
+  if (!player.car && !player.trip) see(player.x, player.z, 1.6, .4); for (const p of crossers) if (p.state === 'cross' && p.t <= 0) see(p.x, p.z, 2, .8); if (gawkSlow(c)) want = Math.min(want, 2.6); if (tollSlow(c)) want = Math.min(want, 4.5);
   c.ghost -= dt; if (gap < 90) want = Math.min(want, Math.max(0, (gap - 1.6) * 1.1));
   if (speed(c) < .6 && want < 1) { c.blocked += dt; if (J && Math.random() < dt * .012) sfx.horn(c); if (c.blocked > (J ? 16 : 5)) { c.ghost = 2.5; c.blocked = 0; } if (c.blocked > 2 && player.car && hyp(player.x - c.x, player.z - c.z) < 12 && Math.random() < dt * .7) { sfx.horn(c); shout(c, 'block'); } } else c.blocked = 0;
   if (c.panic > 0) { c.panic -= dt; want = c.cruise * 1.9; }
@@ -104,7 +104,7 @@ function followRoute(c, dt, gx, gz, max) {               // drives the road grap
   if (c.rt <= 0 || !c.path) { c.rt = 1.6; c.path = route(nearestNode(c.x, c.z), nearestNode(gx, gz)); if (c.path.length > 1) { const A = nodes[c.path[0]], C = nodes[c.path[1]]; if (hyp(C.x - c.x, C.z - c.z) < hyp(C.x - A.x, C.z - A.z) + 3) c.path.shift(); } }
   while (c.path.length && hyp(nodes[c.path[0]].x - c.x, nodes[c.path[0]].z - c.z) < 11) c.path.shift();
   if (!c.path.length || d < 45) return chaseTo(c, dt, gx, gz, max);
-  const n = nodes[c.path[0]], n2 = nodes[c.path[1]], dn = hyp(n.x - c.x, n.z - c.z); let m = max;
+  const n0 = nodes[c.path[0]], n = n0.bridge && n0.x > 800 ? { x: n0.x, z: n0.z + (c.x < n0.x ? -3.3 : 3.3) } : n0, n2 = nodes[c.path[1]], dn = hyp(n.x - c.x, n.z - c.z); let m = max;
   if (n2) { const turn = Math.abs(wrap(Math.atan2(n2.x - n.x, n2.z - n.z) - Math.atan2(n.x - c.x, n.z - c.z))); if (turn > .6) m = Math.min(max, 11 + dn * .42); }
   chaseTo(c, dt, n.x, n.z, m);
 }
@@ -124,7 +124,7 @@ function pedBrain(p, dt, player, cam) {
     if (p.state === 'flee') { const a = Math.atan2(p.x - player.x, p.z - player.z); tx = p.x + Math.sin(a + (p.zig || 0)) * 8; tz = p.z + Math.cos(a + (p.zig || 0)) * 8; sp = 5; if (Math.random() < dt) p.zig = rand(-.7, .7); if (p.t <= 0) { p.state = p.ends ? 'cross' : 'walk'; p.fix = 0; } }
     else if (p.state === 'chase') { tx = player.x; tz = player.z; sp = 6.3; if (hyp(tx - p.x, tz - p.z) < 1.1) sp = 0; }
     else if (p.state === 'seat') sp = 0;
-    else if (p.state === 'cross') {[tx, tz] = p.ends[p.to]; if (hyp(tx - p.x, tz - p.z) < .5) { p.to ^= 1; p.t = rand(2, 7); } sp = p.t > 0 ? 0 : .95; }
+    else if (p.state === 'cross') {[tx, tz] = p.ends[p.to]; if (hyp(tx - p.x, tz - p.z) < .5) { p.to ^= 1; p.t = p.run ? 0 : rand(2, 7); } sp = p.t > 0 ? 0 : p.run || .95; }
     else if (p.state === 'gawk') { const w = p.gawk || p; tx = w.x + Math.sin(p.ga) * 6; tz = w.z + Math.cos(p.ga) * 6; sp = hyp(tx - p.x, tz - p.z) < 1 ? 0 : 2.2; if (!sp) p.h = Math.atan2(w.x - p.x, w.z - p.z); }
     else if (p.state === 'stand') { sp = 0; if (!p.fix) p.h = Math.atan2(player.x - p.x, player.z - p.z); else p.h += wrap((hyp(player.x - p.x, player.z - p.z) < 7 ? Math.atan2(player.x - p.x, player.z - p.z) : p.h0) - p.h) * Math.min(1, dt * 5); }
     else {                                              // stroll round the block

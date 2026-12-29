@@ -32,7 +32,7 @@ const ROADS = [
   { n: 'Penang Hill Road', w: 4.8, hill: 1, g: .36, p: (() => { const o = [HILLFOOT]; for (let u = 14; u <= 240; u += 11.3) o.push([HX - u, HZ + 80 * Math.cos(u / 50)]); return o; })() }
 ];
 /* level ground for the places you can visit: x, z, half width, half depth */
-const PADS = [[-740, 108, 36, 36], [-555, -300, 36, 36], [-276, -566, 24, 34], [-1160, 690, 44, 44], [-290, 985, 34, 36], [-830, 1440, 50, 26], [-770, 1480, 30, 30], [-600, 1165, 26, 24], [-1432, -438, 20, 20], [-345, 620, 26, 26], [-575, -151, 14, 12]];
+const PADS = [[-740, 108, 36, 36], [-555, -300, 36, 36], [-266, -566, 28, 52], [-1160, 690, 44, 44], [-290, 985, 34, 36], [-830, 1440, 50, 26], [-770, 1480, 30, 30], [-600, 1165, 26, 24], [-1432, -438, 20, 20], [-345, 620, 26, 26], [-575, -151, 14, 12]];
 
 let ISLE = null;
 function raiseIsland() {                                         // builds a ten-metre height grid from the outline, hills, roads and pads

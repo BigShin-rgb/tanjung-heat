@@ -41,6 +41,8 @@ dt{font-weight:700;color:var(--gold)}dd{margin:0}
 #bub{position:absolute;left:0;top:0;opacity:0;background:var(--paper);color:var(--deep);font-size:17px;font-weight:600;line-height:1.2;padding:5px 11px;border-radius:12px;white-space:nowrap;text-shadow:none;transition:opacity .2s}
 #bub.on{opacity:1}#bub::after{content:"";position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:var(--paper);border-bottom:0}
 #ask{position:absolute;left:50%;top:9%;transform:translateX(-50%);width:min(430px,calc(100vw - 32px));box-sizing:border-box;background:var(--deep);border-radius:8px;padding:14px 16px;text-shadow:none;pointer-events:auto}#ask[hidden]{display:none}#ask p{margin:0 0 10px;font-size:20px;line-height:1.25}#ask b{color:var(--gold)}#askA{display:grid;gap:6px}#askA button{min-height:44px;text-align:left;font:600 18px/1.2 inherit;font-family:inherit;padding:6px 14px;border:0;border-radius:6px;background:var(--teal);color:var(--paper);cursor:pointer}@media(max-height:480px){#ask{width:min(330px,calc(100vw - 32px));padding:10px 12px}#ask p{font-size:18px}}#askA button:hover{background:var(--paper);color:var(--deep)}
+#ask,#game{z-index:4}
+#game{position:absolute;left:50%;top:17%;transform:translateX(-50%);width:min(380px,calc(100vw - 40px));box-sizing:border-box;background:var(--deep);border-radius:8px;padding:12px 16px 14px;text-shadow:none;text-align:center;font-weight:700;font-size:20px}#game[hidden]{display:none}#gameB{position:relative;height:18px;margin:8px 0;background:var(--paper);border-radius:9px;overflow:hidden}#gameZ{position:absolute;top:0;bottom:0;background:#35b57b}#gameM{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:var(--coral)}#gameH{font-size:16px;color:var(--gold)}#gfx{flex:1;min-height:44px;font:inherit;color:var(--deep);background:var(--paper);border:0;border-radius:6px;padding:0 10px}
 #foods{list-style:none;margin:0;padding:0;font-size:16px;line-height:1.35}#foods li{display:flex;justify-content:space-between;gap:12px;opacity:.75}#foods li.yes{color:var(--gold);opacity:1}#pauseS summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 #corner{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:220px}
 #mini{display:block;width:220px;height:180px;border-radius:8px 8px 0 0;border:3px solid var(--deep);border-bottom:0}
@@ -94,7 +96,7 @@ dt{font-weight:700;color:var(--gold)}dd{margin:0}
  #title::after{inset:0 0 auto;width:100%;height:22px;background-size:22px 22px}
  #title h1{font-size:36px}#ready{gap:10px}dl{font-size:16px}
 }
-@media(max-height:480px){.touch #toast{top:14px}.touch #stick{width:108px;height:108px}#nub{inset:30px}.touch #speedo{right:190px;bottom:20px}.touch #vname{right:190px;bottom:90px}.touch #say{bottom:16px;width:44vw;min-width:0}.touch #tools{top:98px;grid-auto-flow:column}.touch #tip{top:54%}}
+@media(max-height:480px){.touch #game{top:14px;width:min(340px,36vw);font-size:17px;padding:8px 12px 10px}.touch #toast{top:14px}.touch #stick{width:108px;height:108px}#nub{inset:30px}.touch #speedo{right:190px;bottom:20px}.touch #vname{right:190px;bottom:90px}.touch #say{bottom:16px;width:44vw;min-width:0}.touch #tools{top:98px;grid-auto-flow:column}.touch #tip{top:54%}}
 @media(prefers-reduced-motion:reduce){#banner,#toast,#say,#vname{transition:none}}
 </style>
 </head>
@@ -134,6 +136,7 @@ dt{font-weight:700;color:var(--gold)}dd{margin:0}
   <div id="bub"></div>
   <div id="ask" hidden><p id="askQ"></p><div id="askA"></div></div>
   <div id="toast" role="status"></div><div id="tip" hidden></div>
+  <div id="game" hidden><div id="gameT"></div><div id="gameB"><i id="gameZ"></i><b id="gameM"></b></div><div id="gameH"></div></div>
   <div id="say"><span id="who"></span> <span id="line"></span></div>
   <div id="pad">
     <div id="stick"><div id="nub"></div></div>
@@ -143,10 +146,11 @@ dt{font-weight:700;color:var(--gold)}dd{margin:0}
 </div>
 <div id="flash"></div>
 
-<section id="mapS" class="sheet" hidden><header><h2>Pulau Pinang</h2><span id="found"></span><span>K jobs, D deliveries, S respray. Tap to set a marker.</span><button id="mapZ">George Town</button><button id="mapX">Close</button></header><canvas id="big"></canvas><small id="osm">Coastline and main roads: © OpenStreetMap contributors</small></section>
+<section id="mapS" class="sheet" hidden><header><h2>Pulau Pinang</h2><span id="found"></span><span>K story jobs, J job board, S respray. Tap to set a marker.</span><button id="mapZ">George Town</button><button id="mapX">Close</button></header><canvas id="big"></canvas><small id="osm">Coastline and main roads: © OpenStreetMap contributors</small></section>
 <section id="pauseS" class="sheet" hidden><div><h2>Paused</h2>
   <dl><dt>W A S D</dt><dd>Move or drive</dd><dt>Shift</dt><dd>Run</dd><dt>E</dt><dd>Get in, get out, eat, ride, talk, pet animals</dd><dt>Space</dt><dd>Jump or handbrake</dd><dt>Click or J</dt><dd>Punch or slingshot</dd><dt>M, R, H</dt><dd>Map, radio, horn</dd><dt>Police</dt><dd>Stay out of sight, or respray at Ah Seng Motor for RM 200</dd></dl>
-  <details><summary id="foodsN">Dishes tasted: 0 of 12</summary><ul id="foods"></ul></details>
+  <details><summary id="foodsN">Dishes tasted: 0 of 22</summary><ul id="foods"></ul></details>
+  <label for="gfx">Graphics <select id="gfx"><option value="auto">Auto</option><option value="high">High</option><option value="medium">Medium</option><option value="light">Light</option></select></label><small id="fps"></small>
   <label for="vol">Volume <input id="vol" type="range" min="0" max="100" value="80"></label>
   <button class="go" id="resume">Resume</button></div></section>
 
@@ -170,6 +174,10 @@ document.getElementById('stars').innerHTML = '<svg viewBox="0 0 24 24"><path d="
 <script src="js/fun.js"></script>
 <script src="js/detail.js"></script>
 <script src="js/places.js"></script>
+<script src="js/shrine.js"></script>
+<script src="js/more.js"></script>
+<script src="js/heritage.js"></script>
+<script src="js/quay.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

@@ -49,6 +49,16 @@ function toGeo(b) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(b.c, 3));
   return g;
 }
+/* the same shape in far less memory: shared corners, small number formats, and nothing kept in memory once the graphics card has it */
+const packed = [];
+function dropCopy() { this.array = null; }
+const free = a => (a.onUpload(dropCopy), a);      // outside packGeo, or every mesh would keep its raw lists alive
+function packGeo(b, m) {
+  const N = b.p.length / 3, uv = !!(m && m.map), P = new Float32Array(b.p), ix = new Uint32Array(N), keep = []; let n = 0; const same = (i, j) => { for (let e = 0; e < 3; e++) if (P[i * 3 + e] !== P[j * 3 + e] || b.n[i * 3 + e] !== b.n[j * 3 + e] || b.c[i * 3 + e] !== b.c[j * 3 + e]) return false; return !uv || (b.u[i * 2] === b.u[j * 2] && b.u[i * 2 + 1] === b.u[j * 2 + 1]); };
+  for (let i = 0; i < N; i++) { let f = -1; for (let k = n - 1, e = Math.max(0, n - 10); k >= e; k--) if (same(i, keep[k])) { f = k; break; } if (f < 0) { f = n++; keep.push(i); } ix[i] = f; }
+  const p = new Float32Array(n * 3), o = new Int8Array(n * 4), c = new Uint16Array(n * 4), u = uv && new Float32Array(n * 2); for (let k = 0; k < n; k++) { const i = keep[k]; for (let e = 0; e < 3; e++) { p[k * 3 + e] = P[i * 3 + e]; o[k * 4 + e] = Math.round(clamp(b.n[i * 3 + e], -1, 1) * 127); c[k * 4 + e] = Math.round(clamp(b.c[i * 3 + e], 0, 1) * 65535); } if (uv) { u[k * 2] = b.u[i * 2]; u[k * 2 + 1] = b.u[i * 2 + 1]; } }
+  const g = new THREE.BufferGeometry(), cb = free(new THREE.InterleavedBuffer(c, 4)); g.setAttribute('position', free(new THREE.BufferAttribute(p, 3))); g.setAttribute('normal', free(new THREE.BufferAttribute(o, 4, true))); g.setAttribute('color', new THREE.InterleavedBufferAttribute(cb, 3, 0, true)); if (uv) g.setAttribute('uv', free(new THREE.BufferAttribute(u, 2))); g.setIndex(free(new THREE.BufferAttribute(n > 65535 ? ix : new Uint16Array(ix), 1))); packed.push(g); return g;
+}
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const mat = (x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.clone().setFromEuler(_e.set(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
@@ -88,12 +98,13 @@ function gable(k, x, y, z, w, h, d, c, turn) {
 const CELL = 20, hash = new Map();
 let OFF = null;                                              // set while a building is being placed somewhere else, at any angle
 function solid(x, z, w, d, h = 60, y = -5) {
-  let a = 0; if (OFF) { const S = Math.sin(OFF.ry), K = Math.cos(OFF.ry); [x, z] = [OFF.x + x * K + z * S, OFF.z - x * S + z * K]; h += OFF.y; y += OFF.y; const q = Math.round(OFF.ry / (Math.PI / 2)); if (Math.abs(OFF.ry - q * Math.PI / 2) < .02) { if (q % 2) [w, d] = [d, w]; } else a = OFF.ry; }
+  let a = 0; if (OFF) { if (OFF.k) { x *= OFF.k; z = z * OFF.k + OFF.kz; w *= OFF.k; d *= OFF.k; h *= OFF.k; } const S = Math.sin(OFF.ry), K = Math.cos(OFF.ry); [x, z] = [OFF.x + x * K + z * S, OFF.z - x * S + z * K]; h += OFF.y; y += OFF.y; const q = Math.round(OFF.ry / (Math.PI / 2)); if (Math.abs(OFF.ry - q * Math.PI / 2) < .02) { if (q % 2) [w, d] = [d, w]; } else a = OFF.ry; }
   const s = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, y0: y, y1: h }; let ex = w / 2, ez = d / 2; if (a) { const S = Math.sin(a), K = Math.cos(a); ex = Math.abs(K) * w / 2 + Math.abs(S) * d / 2; ez = Math.abs(S) * w / 2 + Math.abs(K) * d / 2; Object.assign(s, { a, cx: x, cz: z, S, K, x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2 }); }
   for (let i = Math.floor((x - ex - 3) / CELL); i <= Math.floor((x + ex + 3) / CELL); i++)
     for (let j = Math.floor((z - ez - 3) / CELL); j <= Math.floor((z + ez + 3) / CELL); j++) {
       const k = i * 1000 + j; hash.has(k) || hash.set(k, []); hash.get(k).push(s);
     }
+  return s;
 }
 const near = (x, z) => hash.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL)) || [];
 const inSolid = (x, y, z) => near(x, z).some(s => { let a = x, b = z; if (s.a) { const X = x - s.cx, Z = z - s.cz; a = X * s.K - Z * s.S; b = X * s.S + Z * s.K; } return a > s.x0 && a < s.x1 && b > s.z0 && b < s.z1 && y > s.y0 && y < s.y1; });
@@ -210,13 +221,13 @@ function house(x, z, c) {
 }
 function pavilionRoof(x, y, z, r, h, c) { add(B('roof'), GEO.cone4, mat(x, y + h / 2, z, r * 1.41, h, r * 1.41, 0, Math.PI / 4), c); }
 
-const ZONES = ['GMGG4F', 'RPHB3H', 'HRT2QH', 'RZ1WHJ', 'AISVCY', 'RXANEH'];
+const ZONES = ['GMGG4F', 'R8HB3H', 'HRT2QH', 'RZ1W9J', 'AISVCY', 'RXANE7'];
 // map labels: name, x, z, and 1 when it only shows on the George Town map, 2 when it shows on both
 const PLACE = {
   komtar: ['Komtar', -40, -40, 1], first: ['1st Avenue', -40, 40, 1], prangin: ['Prangin Mall', 40, -40, 1], goddess: ['Goddess of Mercy Temple', 120, -122, 1], padang: ['Padang, City Hall', 120, -200, 1], gurney: ['Gurney Plaza', -120, -200, 1], fort: ['Fort Cornwallis', 200, -200, 1], blue: ['Blue Mansion', 40, -120, 1],
   mosque: ['Kapitan Keling Mosque', 120, -40, 1], jetty: ['Clan Jetties', 306, 42, 1], hawker: ['Hawker centre', 40, 40, 1], spray: ['Ah Seng Motor', -40, 120, 1], police: ['Balai Polis', 120, 120, 1], hospital: ['Hospital', -120, 40, 1],
-  kongsi: ['Khoo Kongsi', 200, 120, 1], street: ['Lorong Warisan', 120, 40, 1], mamak: ['Mamak', 40, 120, 1], kopi: ['Kopitiam', -120, 120, 1], pagi: ['Pasar Pagi', 120, 200, 1], malam: ['Pasar Malam', 40, 200, 1], ferry: ['Ferry', 296, 112, 1],
-  town: ['George Town', 0, 0], hill: ['Penang Hill', SUMMIT.x, SUMMIT.z], kek: ['Kek Lok Si', -740, 82], train: ['Hill train', -600, -128], garden: ['Botanic Gardens', -555, -306], straits: ['Straits Quay', -262, -520], float: ['Floating Mosque', -470, -690], ferringhi: ['Batu Ferringhi', -1090, -740], bahang: ['Teluk Bahang', -1500, -500], escape: ['Escape', -1380, -430], kampung: ['Balik Pulau', -1180, 700], bridge: ['Penang Bridge', 320, 664], usm: ['USM', -390, 610], queens: ['Queensbay Mall', -240, 985], snake: ['Snake Temple', -620, 1180], airport: ['Airport', -770, 1465], butter: ['Butterworth', 922, 500], ferry2: ['Ferry', 806, 40]
+  kongsi: ['Khoo Kongsi', 200, 120, 1], street: ['Armenian Street', 120, 40, 1], mamak: ['Mamak', 40, 120, 1], kopi: ['Kopitiam', -120, 120, 1], pagi: ['Pasar Pagi', 120, 200, 1], malam: ['Pasar Malam', 40, 200, 1], ferry: ['Ferry', 296, 112, 1],
+  town: ['George Town', 0, 0], hill: ['Penang Hill', SUMMIT.x, SUMMIT.z], kek: ['Kek Lok Si', -740, 82], train: ['Hill train', -600, -128], garden: ['Botanic Gardens', -555, -306], straits: ['Straits Quay', -200, -500], float: ['Floating Mosque', -470, -690], ferringhi: ['Batu Ferringhi', -1090, -740], bahang: ['Teluk Bahang', -1500, -500], escape: ['Escape', -1380, -430], kampung: ['Balik Pulau', -1180, 700], bridge: ['Penang Bridge', 320, 664], usm: ['USM', -390, 610], queens: ['Queensbay Mall', -240, 985], snake: ['Snake Temple', -620, 1180], airport: ['Airport', -770, 1465], butter: ['Butterworth', 922, 500], ferry2: ['Ferry', 806, 40]
 };
 const BUILD = {
   H(x, z) {
@@ -336,7 +347,7 @@ function buildWorld(scene) {
 
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { if (s < 0 && i === 2) continue; const x = 920 + BX + i * 36, z = 160 + s * 52; box('plain', x, 0, z, 28, 9, 26, pick2(['#b8c4c4', '#c99a7e', '#c9b79a'])); gable('roof', x, 9, z, 29, 4, 27, '#7f8b8f'); solid(x, z, 28, 26, 12); }
   for (const z of [100, 240]) { for (const a of [-6, 6]) for (const b of [-5, 5]) box('plain', 1052 + BX + a, 0, z + b, 1, 32, 1, '#d8412f'); box('plain', 1058 + BX, 32, z, 44, 2, 3, '#d8412f'); }
-  sign('SELAMAT DATANG KE BUTTERWORTH', 915 + BX, 11, 160, 20, 3, -Math.PI / 2, '#14623a', '#ffffff'); for (const s of [-1, 1]) box('plain', 915.3 + BX, 0, 160 + s * 9.6, .5, 12, .5, '#777');
+  sign('SELAMAT DATANG KE BUTTERWORTH', 966 + BX, 11, 160, 20, 3, -Math.PI / 2, '#14623a', '#ffffff'); for (const s of [-1, 1]) box('plain', 966.3 + BX, 0, 160 + s * 10.2, .5, 12, .5, '#777');
   sign('PENANG BRIDGE', 263, 9, 160, 17, 3, -Math.PI / 2, '#14623a', '#ffffff'); for (const s of [-1, 1]) box('plain', 263.3, 0, 160 + s * 9.6, .5, 10, .5, '#777'); });
 
   buildIsland(scene);
@@ -354,9 +365,9 @@ function buildWorld(scene) {
   T('roof', { side: THREE.DoubleSide, ...bump({ map: tex(canvas(256, 256, g => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const v = 205 + (i * 37 + j * 53) % 45, q = g.createLinearGradient(i * 32, 0, i * 32 + 32, 0); q.addColorStop(0, `rgb(${v * .62},${v * .62},${v * .62})`); q.addColorStop(.45, `rgb(${v},${v},${v})`); q.addColorStop(1, `rgb(${v * .7},${v * .7},${v * .7})`); g.fillStyle = q; g.fillRect(i * 32, j * 32, 32, 32); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(i * 32, j * 32, 32, 3); } }), 1) }, .045) });
   cityMats.glow = new THREE.MeshBasicMaterial({ vertexColors: true }); cityMats.lantern = new THREE.MeshBasicMaterial({ vertexColors: true });
   for (const k of ['plain', 'gloss']) {                        // small street-level parts are drawn only near the camera
-    const [big, small] = bySize(batches[k]); batches[k] = big; for (const part of cells(small, 40)) { const m = new THREE.Mesh(toGeo(part), cityMats[k]); m.geometry.computeBoundingSphere(); m.userData.far = coarse ? 55 : 105; m.userData.shade = !coarse; m.receiveShadow = true; m.castShadow = false; m.matrixAutoUpdate = false; blocks.push(m); scene.add(m); }
+    const [big, small] = bySize(batches[k]); batches[k] = big; for (const part of cells(small, 40)) { const m = new THREE.Mesh(packGeo(part, cityMats[k]), cityMats[k]); m.geometry.computeBoundingSphere(); m.userData.far = coarse ? 55 : 105; m.userData.shade = !coarse; m.receiveShadow = true; m.castShadow = false; m.matrixAutoUpdate = false; blocks.push(m); scene.add(m); }
   }
-  for (const k in batches) for (const part of cells(batches[k], ['plain', 'gloss', 'foliage', 'frond', 'lantern', 'glow'].includes(k) ? 110 : 250)) { const m = new THREE.Mesh(toGeo(part), cityMats[k]); m.geometry.computeBoundingSphere(); m.matrixAutoUpdate = false; wide.push(m); m.castShadow = !['ground', 'tile', 'wire', 'mural', 'lantern'].includes(k); m.receiveShadow = k !== 'glow'; if (k === 'foliage' || k === 'frond') m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: cityMats[k].map, alphaTest: .45, side: THREE.DoubleSide }); if (coarse && k === 'gloss') m.castShadow = false; scene.add(m); }
+  for (const k in batches) for (const part of cells(batches[k], ['plain', 'gloss', 'foliage', 'frond', 'lantern', 'glow'].includes(k) ? 110 : 250)) { const m = new THREE.Mesh(packGeo(part, cityMats[k]), cityMats[k]); m.geometry.computeBoundingSphere(); m.matrixAutoUpdate = false; wide.push(m); m.castShadow = !['ground', 'tile', 'wire', 'mural', 'lantern'].includes(k); m.receiveShadow = k !== 'glow'; if (k === 'foliage' || k === 'frond') m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: cityMats[k].map, alphaTest: .45, side: THREE.DoubleSide }); if (coarse && k === 'gloss') m.castShadow = false; scene.add(m); }
   for (const k in batches) delete batches[k];
   plantForest(scene);
   signs.forEach(s => scene.add(s));
@@ -409,7 +420,7 @@ function setTime(hour, rain, scene, focus, t) {
   const day = hour > 6.2 && hour < 19.6, ang = day ? (hour - 6.2) / 13.4 * Math.PI : ((hour + 24 - 19.6) % 24) / 10.6 * Math.PI, d = u.sunD.value.set(Math.cos(ang), Math.max(Math.sin(ang), .02) * .95 + .035, .36).normalize();
   sun.position.set(focus.x, 0, focus.z).addScaledVector(_v.set(d.x, Math.max(d.y, .2), d.z).normalize(), 260); sun.target.position.set(focus.x, 0, focus.z); sun.position.y += focus.y; sun.target.position.y = focus.y;
   u.night.value = nightness; u.cloud.value = lerp(.52, .95, rain); u.t.value = t; sea.material.uniforms.t.value = t;
-  scene.fog.color.copy(u.hor.value); scene.fog.near = lerp(210, 50, rain); scene.fog.far = lerp(1050, 480, rain); sea.material.uniforms.fogC.value.copy(scene.fog.color); sea.material.uniforms.far.value = scene.fog.far;
+  scene.fog.color.copy(u.hor.value); scene.fog.near = lerp(210, 50, rain); scene.fog.far = lerp(1050, 480, rain) * G.far; if (G.far < 1) scene.fog.near *= .5; sea.material.uniforms.fogC.value.copy(scene.fog.color); sea.material.uniforms.far.value = scene.fog.far;
   for (const m of ['shop', 'tower', 'glass', 'flat']) cityMats[m].emissiveIntensity = nightness * .85; cityMats.glow.color.setRGB(lerp(.1, 1.15, nightness), lerp(.13, 1.15, nightness), lerp(.17, 1.15, nightness)); cityMats.lantern.color.setScalar(lerp(.6, 1.3, nightness)); for (const s of signs) s.material.emissiveIntensity = lerp(.12, s.userData.glow, nightness);
   lampGlow.material.opacity = nightness; lampPool.material.opacity = nightness * .5; lampGlow.visible = lampPool.visible = nightness > .02;
 }
