@@ -75,7 +75,7 @@ function startRoti() {
   if (!R_Q.mesh) { const b = newBatch(); add(b, GEO.sph, mat(0, 0, 0, 1, 1, 1), '#f3e6c6'); R_Q.mat = new THREE.MeshLambertMaterial({ vertexColors: true }); R_Q.mesh = new THREE.Mesh(toGeo(b), R_Q.mat); R_Q.mesh.castShadow = true; } R_Q.mat.color.set('#ffffff'); scene.add(R_Q.mesh); talk([['Roti uncle', 'Wash hands first! Then push, fold, push, fold.']]);
 }
 function rotiTap() {
-  const q = R_Q; if (q.wait > 0) return; me.swing = .6; me.sling = 0;
+  const q = R_Q; if (q.wait > 0) return; me.swing = .6; me.slap = 0;
   if (q.stage === 0 || q.stage === 3) { q.n++; sfx.noise(.06, q.stage ? 2600 : 500, .35); if (q.n >= (q.stage ? 8 : 14)) rotiNext(q.t > 2 ? 2 : 1); }
   else if (q.stage === 1) { const ok = Math.abs(q.m - .5) < .13; sfx[ok ? 'coin' : 'bad'](); if (ok) q.hits++; else q.miss = .5; q.n++; if (q.n >= 3) rotiNext(q.hits >= 3 ? 3 : q.hits); }
   else { const e = q.m - .74; rotiNext(Math.abs(e) < .08 ? 3 : Math.abs(e) < .17 ? 1 : 0); if (e < -.08) toast('A bit pale. Uncle says nothing'); else if (e > .08) toast('Crispy. Very crispy. Black, actually'); }

@@ -121,7 +121,8 @@ function pedBrain(p, dt, player, cam) {
     p.fall = Math.min(1, p.fall + dt * 4); if (p.t <= 0) { p.state = p.cop ? 'chase' : 'flee'; p.t = 7; p.fall = 0; }
   } else {
     let tx, tz;
-    if (p.state === 'flee') { const a = Math.atan2(p.x - player.x, p.z - player.z); tx = p.x + Math.sin(a + (p.zig || 0)) * 8; tz = p.z + Math.cos(a + (p.zig || 0)) * 8; sp = 5; if (Math.random() < dt) p.zig = rand(-.7, .7); if (p.t <= 0) { p.state = p.ends ? 'cross' : 'walk'; p.fix = 0; } }
+    if (p.state === 'ouch') { p.h += wrap(Math.atan2(player.x - p.x, player.z - p.z) - p.h) * Math.min(1, dt * 14); p.x += p.vx * dt; p.z += p.vz * dt; p.vx *= Math.exp(-5 * dt); p.vz *= Math.exp(-5 * dt); pushOut(p, .35, p.y); if (p.t <= 0) { p.state = p.cop ? 'chase' : 'flee'; p.t = 7; } }
+    else if (p.state === 'flee') { const a = Math.atan2(p.x - player.x, p.z - player.z); tx = p.x + Math.sin(a + (p.zig || 0)) * 8; tz = p.z + Math.cos(a + (p.zig || 0)) * 8; sp = 5; if (Math.random() < dt) p.zig = rand(-.7, .7); if (p.t <= 0) { p.state = p.ends ? 'cross' : 'walk'; p.fix = 0; } }
     else if (p.state === 'chase') { tx = player.x; tz = player.z; sp = 6.3; if (hyp(tx - p.x, tz - p.z) < 1.1) sp = 0; }
     else if (p.state === 'seat') sp = 0;
     else if (p.state === 'cross') {[tx, tz] = p.ends[p.to]; if (hyp(tx - p.x, tz - p.z) < .5) { p.to ^= 1; p.t = p.run ? 0 : rand(2, 7); } sp = p.t > 0 ? 0 : p.run || .95; }

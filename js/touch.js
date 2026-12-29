@@ -89,7 +89,7 @@ function callStep(dt) {
 /* ---------- slap a dog and it chases you; the dog itself is never hurt ---------- */
 function slapAnimal() {
   const f = [Math.sin(cam.yaw), Math.cos(cam.yaw)]; let b = null, bd = 2.4; for (const a of animals) { const dx = a.x - P.x, dz = a.z - P.z, d = hyp(dx, dz); if (d < bd && Math.abs(a.y - P.y) < 1 && (dx * f[0] + dz * f[1]) / (d + .01) > .1) { bd = d; b = a; } } if (!b) return null;
-  P.h = Math.atan2(b.x - P.x, b.z - P.z); me.swing = 1; me.sling = false; sfx.noise(.07, 900, .5); if (b.kind === 'cat') { meow(b); toast(`${b.c.n} hisses and runs off`); return b; }
+  P.h = Math.atan2(b.x - P.x, b.z - P.z); me.swing = 1; me.slap = 2; sfx.noise(.07, 900, .5); if (b.kind === 'cat') { meow(b); toast(`${b.c.n} hisses and runs off`); return b; }
   let n = 0; for (const a of animals.filter(a => a.kind === 'dog').sort((p, q) => hyp(p.x - b.x, p.z - b.z) - hyp(q.x - b.x, q.z - b.z))) if (a === b || (n < 3 && hyp(a.x - b.x, a.z - b.z) < 16)) { if (a === P.pet) endPet(); Object.assign(a, { state: 'angry', T: a === b ? 14 : 9, bite: a === b ? .7 : 1.4, follow: 0, to: null, joy: 0, bk2: 0 }); n++; } bark(b, 3);
   toast(n > 1 ? `You slapped ${b.c.n}. Now ${n} dogs are after you! Run, or get in a car` : `You slapped ${b.c.n}. Now ${b.c.n} is chasing you! Run, or get in a car`); return b;
 }

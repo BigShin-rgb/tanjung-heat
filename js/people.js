@@ -1,6 +1,6 @@
 'use strict';
 /* People: twelve realistic bodies on one skeleton (cast.js), motion-captured idle, walk and run,
-   and hand-made poses for riding, swimming, punching and falling blended on top. */
+   and hand-made poses for riding, swimming, slapping and falling blended on top. */
 
 const matC = {}, pm = c => matC[c] || (matC[c] = new THREE.MeshLambertMaterial({ color: lin(c) }));
 const S1 = mat(0, 0, 0);
@@ -100,12 +100,12 @@ function mixClip(name, t, w) {                                // adds one clip, 
 function pose(p, m, sp, dt) {
   const G = p.g_, c = p.c, down = p.state === 'down';
   /* face */
-  const F = p.face, scared = p.state === 'flee' || down, calm = Math.min(1, dt * 6); if ((p.bk -= dt) < 0) p.bk = rand(2, 6); F[0] = p.bk < .16 ? Math.sin(p.bk / .16 * Math.PI) : down ? .9 : 0; F[1] = lerp(F[1], p.cheer ? 1 : p.smile || 0, calm); F[2] = lerp(F[2], p.cheer ? .3 : scared ? .55 : m === 'ride' || sp > 5 ? .1 : 0, calm);
+  const F = p.face, scared = p.state === 'flee' || p.state === 'ouch' || down, calm = Math.min(1, dt * 6); if ((p.bk -= dt) < 0) p.bk = rand(2, 6); F[0] = p.bk < .16 ? Math.sin(p.bk / .16 * Math.PI) : down ? .9 : 0; F[1] = lerp(F[1], p.cheer ? 1 : p.smile || 0, calm); F[2] = lerp(F[2], p.cheer ? .3 : scared ? .55 : m === 'ride' || sp > 5 ? .1 : 0, calm);
   /* motion capture */
   const go = smooth(.05, .9, sp), run = smooth(2.5, 4.4, sp), st = lerp(STRIDE[G + 'walk'], Math.max(STRIDE[G + 'run'], sp / 1.75), run) * (p.look.tall || 1); p.ph = (p.ph + sp * dt / st) % 1; p.it += dt; LQ.fill(0); rootY = 0;
   mixClip(G + 'idle', p.it / CLIPS[G + 'idle'].d, 1 - go); mixClip(G + 'walk', p.ph, go * (1 - run)); mixClip(G + 'run', p.ph, go * run);
   /* hand-made poses */
-  const full = m === 'ride' || m === 'air' || m === 'swim' || m === 'pet' || m === 'sit', U = full || m === 'pray' || p.swing > 0 || p.eat > 0 || p.cheer || down ? 1 : 0, L = full ? 1 : 0, e = dt ? Math.min(1, dt * 14) : 1; p.wU = lerp(p.wU, U, e); p.wL = lerp(p.wL, L, e); if (p.wU < .01) p.wU = 0; if (p.wL < .01) p.wL = 0; p.kn = lerp(p.kn || 0, m === 'pet' ? 1 : 0, e * .7); p.r.position.y = p.kn > .01 ? -.445 * p.kn * (p.look.tall || 1) : 0; p.r.rotation.x = 0;
+  const full = m === 'ride' || m === 'air' || m === 'swim' || m === 'pet' || m === 'sit', U = full || m === 'pray' || p.swing > 0 || p.eat > 0 || p.cheer || down || p.state === 'ouch' ? 1 : 0, L = full ? 1 : 0, e = dt ? Math.min(1, dt * 14) : 1; p.wU = lerp(p.wU, U, e); p.wL = lerp(p.wL, L, e); if (p.wU < .01) p.wU = 0; if (p.wL < .01) p.wL = 0; p.kn = lerp(p.kn || 0, m === 'pet' ? 1 : 0, e * .7); p.r.position.y = p.kn > .01 ? -.445 * p.kn * (p.look.tall || 1) : 0; p.r.rotation.x = 0;
   if (U) {
     const s = Math.sin(p.it * 5), b = Math.sin(p.it * 1.5) * .012; p.up.rotation.set(0, 0, 0); p.hd.rotation.set(0, 0, 0); p.aL.rotation.set(0, 0, .1); p.aR.rotation.set(0, 0, -.1); p.eL.rotation.set(-.2, 0, 0); p.eR.rotation.set(-.2, 0, 0); p.lL.rotation.set(0, 0, 0); p.lR.rotation.set(0, 0, 0); p.kL.rotation.x = p.kR.rotation.x = .05;
     if (down) { p.aL.rotation.set(-.3, 0, 1.3); p.aR.rotation.set(-.2, 0, -1.1); }
@@ -117,7 +117,8 @@ function pose(p, m, sp, dt) {
     if (m === 'pray') { const q = Math.max(0, Math.sin(p.it * 1.9)) ** 2; p.up.rotation.set(.06 + q * .34, 0, 0); p.hd.rotation.set(.16, 0, 0); p.aL.rotation.set(-.72, 0, -.3); p.aR.rotation.set(-.72, 0, .3); p.eL.rotation.x = p.eR.rotation.x = -1.35; }
     if (m === 'air') { p.aL.rotation.set(-.5, 0, .7); p.aR.rotation.set(-.5, 0, -.7); p.eL.rotation.x = p.eR.rotation.x = -.7; p.lL.rotation.x = -.8; p.kL.rotation.x = 1.1; p.lR.rotation.x = .25; p.kR.rotation.x = .5; }
     if (m === 'swim') { p.r.rotation.x = 1.25; p.hd.rotation.x = -.7; p.aL.rotation.set(-2.5 + s * .9, 0, .3); p.aR.rotation.set(-2.5 - s * .9, 0, -.3); p.lL.rotation.x = s * .4; p.lR.rotation.x = -s * .4; p.kL.rotation.x = p.kR.rotation.x = .3; }
-    if (p.swing > 0) { p.swing -= dt * 2.9; const k = Math.sin(clamp(1 - p.swing, 0, 1) * Math.PI); if (p.sling) { p.aL.rotation.set(-1.5, 0, -.1); p.eL.rotation.x = -.05; p.aR.rotation.set(-1.45, 0, -.35); p.eR.rotation.x = -1.7 + k * .8; p.up.rotation.y = -.35; p.hd.rotation.y = .3; } else { p.aL.rotation.set(-1, 0, .2); p.eL.rotation.x = -1.8; p.aR.rotation.set(-.7 - .85 * k, 0, -.12); p.eR.rotation.x = -1.7 * (1 - k); p.up.rotation.y = .38 * k; p.aR.rotation.y = -.3 * k; p.hd.rotation.y = -.36 * k; } }
+    if (p.swing > 0) { p.swing -= dt * (p.slap ? 2 : 2.9); const k = Math.sin(clamp(1 - p.swing, 0, 1) * Math.PI); if (p.slap) { const u = 1 - p.swing, w = smooth(0, .28, u), a = smooth(.3, .62, u), o = 1 - smooth(.72, 1, u), low = p.slap === 2; p.up.rotation.set(low ? .55 * w * o : .06 * w, (-.42 * w + .9 * a) * o, 0); p.hd.rotation.y = -p.up.rotation.y * .8; p.aR.rotation.set(0, (-.55 * w + 2.3 * a) * o, (low ? -.95 : -1.72) * w * o - .1); p.eR.rotation.set(-.55 * w * (1 - a) - .12, 1.45 * w * o, 0); p.aL.rotation.set(-.25 * w * o, 0, .3); p.eL.rotation.x = -.6; } else { p.aL.rotation.set(-1, 0, .2); p.eL.rotation.x = -1.8; p.aR.rotation.set(-.7 - .85 * k, 0, -.12); p.eR.rotation.x = -1.7 * (1 - k); p.up.rotation.y = .38 * k; p.aR.rotation.y = -.3 * k; p.hd.rotation.y = -.36 * k; } }
+    if (p.state === 'ouch') { const q = smooth(1.3, 1.2, p.t), h = smooth(1.2, .95, p.t); p.hd.rotation.set(.12 * q, -.85 * q * (1 - .6 * h), -.16 * q); p.up.rotation.set(.1 * h, -.32 * q * (1 - .5 * h), 0); p.aL.rotation.set(-.58 * h, 0, .1 + .3 * h); p.eL.rotation.set(-.2 - 2.28 * h, 0, -.12 * h); }
     if (p.cheer) { p.aL.rotation.set(-2.8, 0, .25 + b * 6); p.aR.rotation.set(-2.8, 0, -.25 - b * 6); p.eL.rotation.x = p.eR.rotation.x = -.35; p.hd.rotation.x = -.2; }
   }
   const pU = p.wU, pL = p.wL, up = p.up.quaternion, any = pU || pL;

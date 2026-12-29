@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), P = { x: 254, z: 9.4, y: 0, h: Math.PI / 2, vx: 0, vz: 0, vy: 0, hp: 100, car: null, down: 0, lead: 'aiman' };
 const G = { mode: 'title', money: 50, done: 0, heat: 0, stars: 0, hide: 0, bust: 0, hour: 17.9, rain: 0, rainTo: 0, rainT: 90, t: 0, found: [], mission: null, step: 0, timer: 0, say: [], sayT: 0, way: null, fade: 0, shake: 0, photoT: 0, toastT: 0 };
 const key = {}, touch = { x: 0, y: 0, on: false }, cam = { yaw: -Math.PI / 2, pitch: .12, idle: 9, x: 260, y: 2, z: 12, d: 5 };
-let R3, scene, camera, me, headlight, rainL, mapImg, cops = [], shots = [], markers = [], durians = [], murals = [], quality = 0, slow = 0;
+let R3, scene, camera, me, headlight, rainL, mapImg, cops = [], markers = [], durians = [], murals = [], quality = 0, slow = 0;
 
 
 /* ---------- missions ---------- */
@@ -104,20 +104,18 @@ function useKey() {
 function leave(force) { const c = P.car; if (!c) return; P.car = null; c.player = false; c.mode = 'parked'; if (c.T.bike) { c.body.remove(me.g); scene.add(me.g); } me.g.visible = true; me.g.rotation.set(0, 0, 0); for (const s of [-1, 1]) { P.x = c.x + Math.cos(c.h) * s * (c.T.W / 2 + .7); P.z = c.z - Math.sin(c.h) * s * (c.T.W / 2 + .7); P.y = c.y; if (!inSolid(P.x, P.y + 1, P.z) && groundAt(P.x, P.z, P.y + 1) > -50) break; } P.h = c.h; P.vx = c.vx * .4; P.vz = c.vz * .4; P.vy = 0; if (!force) sfx.noise(.12, 500, .4); }
 function attack() {
   if (P.cook && G.mode === 'play') return rotiTap(); if (G.mode !== 'play' || P.down || P.car || P.pet || P.trip || P.sit || P.pray || me.swing > 0) return; if (holyGround()) return toast('Not here. This is a place of worship'); if (slapAnimal()) return scareAnimals(7); scareAnimals(7); const f = [Math.sin(cam.yaw), Math.cos(cam.yaw)]; let b = null; for (const p of peds) { const dx = p.x - P.x, dz = p.z - P.z, d = hyp(dx, dz); if (d < 2.1 && p.state !== 'down' && (dx * f[0] + dz * f[1]) / d > .2) b = p; }
-  P.h = cam.yaw; me.swing = 1; me.sling = !b; funAttack(b); if (b) { const pw = has('power') ? 1.9 : 1; setTimeout(() => { knock(b, f[0] * 4 * pw, f[1] * 4 * pw, 2.6 * pw); sfx.noise(.1, 420, .7); }, 110); crime(b.cop ? 1.6 : .7); scare(14); return; }
-  sfx.tone(260, .1, 'triangle', .2, 620); const cp = Math.cos(cam.pitch), dir = new THREE.Vector3(f[0] * cp, -Math.sin(cam.pitch), f[1] * cp), aim = new THREE.Vector3().copy(camera.position).addScaledVector(dir, 38), o = new THREE.Vector3(P.x + f[0] * .5, P.y + 1.45, P.z + f[1] * .5), v = aim.sub(o).normalize().multiplyScalar(has('power') ? 70 : 46); v.y += 1.2; const m = new THREE.Mesh(GEO.sph, pm('#e8e2d2')); m.scale.setScalar(.07); m.position.copy(o); scene.add(m); shots.push({ m, v, t: 2 });
+  if (b) P.h = Math.atan2(b.x - P.x, b.z - P.z); else P.h = cam.yaw; me.swing = 1; me.slap = 1; SLAP.b = b; SLAP.on = 1; sfx.noise(.16, 700, .22);
 }
+/* a slap: step in while the arm goes back, connect with the open hand, then the other person reacts */
+const SLAP = { on: 0, b: null }, OUCH = ['Aduh! My face!', 'Oi! What was that for?!', 'Eh! You slap me?!', 'Alamak! Pain lah!', 'Wah, so fierce!'];
 const scare = r => { for (const p of peds) if (p.state === 'walk' && hyp(p.x - P.x, p.z - P.z) < r) { p.state = 'flee'; p.t = rand(4, 8); } };
-function stepShots(dt) {
-  for (const s of [...shots]) {
-    s.t -= dt; let hit = s.t <= 0; for (let k = 0; k < 3 && !hit; k++) {
-      s.v.y -= 7 * dt / 3; s.m.position.addScaledVector(s.v, dt / 3); const q = s.m.position;
-      for (const p of peds) if (p.state !== 'down' && hyp(p.x - q.x, p.z - q.z) < .5 && q.y > p.y && q.y < p.y + 1.9) { knock(p, s.v.x * .1, s.v.z * .1, 2.4); crime(p.cop ? 1.4 : .6); scare(16); hit = 1; break; }
-      if (!hit) for (const c of cars) if (Math.abs(q.y - c.y - .8) < .9 && hyp(c.x - q.x, c.z - q.z) < c.T.L * .42) { c.hp -= 6; if (c.hp <= 0 && !c.boomed) c.burn = 1.5; if (c.mode === 'traffic') { c.panic = 6; crime(.35); } else if (c.type === 'police') crime(1); hit = 1; break; }
-      if (!hit && (q.y < groundAt(q.x, q.z, q.y + 1) || inSolid(q.x, q.y, q.z))) hit = 1;
-    }
-    if (hit) { sparks(s.m.position.x, s.m.position.y, s.m.position.z, 4); sfx.noise(.07, 1800, .35, s.m.position.x, s.m.position.z); scene.remove(s.m); shots.splice(shots.indexOf(s), 1); }
-  }
+function stepSlap(dt) {
+  if (!SLAP.on) return; const b = SLAP.b; if (!(me.swing > 0) || P.car || P.down || G.mode !== 'play') { SLAP.on = 0; return; } if (b && (!peds.includes(b) || b.state === 'down')) SLAP.b = null;
+  if (SLAP.b) { const dx = b.x - P.x, dz = b.z - P.z, d = hyp(dx, dz) || 1, go = clamp(d - .68, -.6 * dt * 9, 7 * dt); P.h = Math.atan2(dx, dz); P.x += dx / d * go; P.z += dz / d * go; }
+  if (me.swing > .5) return; SLAP.on = 0; if (!SLAP.b) return; const dx = b.x - P.x, dz = b.z - P.z, d = hyp(dx, dz) || 1; if (d > 1.5 || Math.abs(b.y - P.y) > 1.2) return;
+  const fx = dx / d, fz = dz / d, hard = b.state === 'ouch' || has('power'); sfx.noise(.045, 6500, 1); sfx.noise(.1, 1700, .8); G.shake = Math.max(G.shake, .12);
+  if (hard) knock(b, fx * 2.2, fz * 2.2, 1.4); else Object.assign(b, { state: 'ouch', t: 1.3, vx: fx * 2, vz: fz * 2 });
+  if (!isAuntie(b)) shout(b, pick(OUCH), 1); funAttack(b); crime(b.cop ? 1.6 : .7); scare(14);
 }
 function walk(dt, ix, iy, run, jump) {
   const f = [Math.sin(cam.yaw), Math.cos(cam.yaw)], g = groundAt(P.x, P.z, P.y + 1.2), wet = g < WATER - .2 && P.y <= WATER - .5; let m = Math.min(1, hyp(ix, iy)); if (P.down > 0) { P.down = Math.max(0, P.down - dt); m = 0; }
@@ -216,7 +214,7 @@ function step(dt) {
     else if (o.mode === 'race') { const s = G.mission && G.mission.steps[G.step]; if (!s || !s.race || G.count > 0) { drive(o, dt, 0, 0, 1); continue; } const p = s.race[o.cp]; if (!p) { drive(o, dt, 0, 0, 1); continue; } if (hyp(p[0] - o.x, p[1] - o.z) < 14) o.cp++; const near = o.cp > 2 && o.cp < 8 && Math.abs(o.x - 985 - BX - BDX) < 50; chaseTo(o, dt, p[0], p[1], near ? 15 : o.maxv * (o.cp > G.cp ? .9 : 1)); }
     else if (o.mode === 'flee') { const nd = nodes[o.b]; if (hyp(nd.x - o.x, nd.z - o.z) < 11) { const q = nd.nb.filter(n => n !== o.a && !nodes[n].hill && !nodes[n].bridge && !nodes[n].out); q.sort((a, b) => hyp(nodes[b].x - P.x, nodes[b].z - P.z) - hyp(nodes[a].x - P.x, nodes[a].z - P.z)); o.a = o.b; o.b = Math.random() < .7 ? q[0] : pick(q); } const m = hyp(o.x - P.x, o.z - P.z); chaseTo(o, dt, nodes[o.b].x, nodes[o.b].z, m > 90 ? 9 : 14.5); }
   }
-  hitCars(); if (P.car) { P.x = P.car.x; P.z = P.car.z; } runOver(); chatter(dt); for (const p of [...peds]) pedBrain(p, dt, P, cam); stepAnimals(dt, cam); stepShots(dt); stepFx(dt); police(dt); if (play) runMission(dt); if ((G.popT = (G.popT || 0) - dt) < 0) { G.popT = .3; populate(); }
+  hitCars(); if (P.car) { P.x = P.car.x; P.z = P.car.z; } runOver(); chatter(dt); for (const p of [...peds]) pedBrain(p, dt, P, cam); stepAnimals(dt, cam); stepSlap(dt); stepFx(dt); police(dt); if (play) runMission(dt); if ((G.popT = (G.popT || 0) - dt) < 0) { G.popT = .3; populate(); }
   if (P.regen > 0) P.regen -= dt; else if (P.hp < 50 && play) P.hp = Math.min(50, P.hp + dt * 4); if (G.mode === 'down' && (G.downT -= dt) <= 0) respawn();
   // respray
   if (play && c && !G.mission?.steps[G.step]?.go?.includes(SPRAY[1]) && hyp(P.x - SPRAY[0], P.z - SPRAY[1]) < 4 && speed(c) < 5 && (c.hp < c.T.hp || G.stars) && !G.sprayT) { const cost = G.stars ? 200 : 80; if (G.money >= cost) { G.money -= cost; c.hp = c.T.hp; c.burn = 0; if (!c.tag && !c.T.bus) { const q = carGeos(c.type, pick(c.T.col || PAINT)); c.body.children[0].geometry = q.body; } clearHeat(); G.fade = 1; toast(`Resprayed for RM ${cost}. Who, you? Never saw you.`); sfx.noise(.9, 3000, .3); sfx.coin(); } else toast(`Ah Seng wants RM ${cost}`); G.sprayT = 5; } if (G.sprayT) G.sprayT = Math.max(0, G.sprayT - dt);
