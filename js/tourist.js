@@ -142,7 +142,8 @@ function busStep(dt) {
 
 /* ---------- dusky leaf monkeys ---------- */
 const TROOPS = [{ n: 'Botanic Gardens', x: -578, z: -299, r: 15, trees: [[-584, -286, 4.4], [-591, -301, 4.8], [-579, -314, 4.4], [-567, -293, 3.9]], k: 5 },
-  { n: 'Penang Hill', x: SUMMIT.x + 22, z: SUMMIT.z - 12, r: 11, trees: [[SUMMIT.x + 14, SUMMIT.z - 20, 4.2], [SUMMIT.x + 31, SUMMIT.z - 6, 4.6], [SUMMIT.x + 27, SUMMIT.z - 24, 4]], k: 4 }];
+  { n: 'Penang Hill', x: SUMMIT.x + 3, z: SUMMIT.z - 35, r: 7, trees: [[SUMMIT.x - 7, SUMMIT.z - 43, 4.2], [SUMMIT.x + 3, SUMMIT.z - 26, 4.6], [SUMMIT.x + 9, SUMMIT.z - 46, 4]], k: 4 },   // between the train station and the summit
+  { n: 'Botanic Gardens gate', x: -583, z: -255, r: 7, trees: [[-592, -258, 4], [-585, -264, 3.8]], k: 4 }];   // beside the bus stop
 const monkeys = [], MONKFACT = ['Dusky leaf monkey. Those white rings round the eyes look like spectacles', 'Leaf monkeys eat leaves, not your nasi lemak. Please don’t feed them', 'The babies are born bright orange, then turn grey', 'Shy and gentle. They spend most of the day up in the trees', 'They are called lotong here. Look, but no touching'];
 const MONKGEO = {};
 function monkeyGeos(baby) {
@@ -169,7 +170,7 @@ function monkeyBrain(m, dt) {
   const pv = P.car ? speed(P.car) : hyp(P.vx, P.vz), danger = (P.car && d < 12 && pv > 3) || (!P.car && d < 3.5 && pv > 5.2) || (d < 9 && me.swing > 0) || (P.car && key.KeyH && d < 35);
   if (danger && (m.st === 'sit' || m.st === 'walk')) { m.tree = nearestTree(m); m.st = 'flee'; m.scared = 1; if (Math.random() < .5) sfx.tone(900, .08, 'square', .05 * sfx.at(m.x, m.z), 1400); }
   if (m.baby && m.mom && monkeys.includes(m.mom)) { const o = m.mom; if (['flee', 'climb', 'perch', 'down'].includes(o.st) && !['climb', 'perch', 'down'].includes(m.st)) { m.tree = o.tree; m.st = 'flee'; } }
-  if (m.st === 'sit') { if (m.T <= 0) { if (Math.random() < .25 && !m.baby) { m.tree = pick(tr.trees.map((t, i) => [t, i])); m.st = 'walk'; m.to = [m.tree[0][0], m.tree[0][1]]; m.climbAfter = 1; } else { const a = rand(0, 6.28), r = rand(0, tr.r); m.to = m.baby && m.mom ? [m.mom.x + rand(-.8, .8), m.mom.z + rand(-.8, .8)] : [tr.x + Math.cos(a) * r, tr.z + Math.sin(a) * r]; m.st = 'walk'; m.climbAfter = 0; } } }
+  if (m.st === 'sit') { if (m.T <= 0) { if (Math.random() < .25 && !m.baby && monkeys.filter(o => o.troop === tr && o.tree && ['walk', 'climb', 'perch'].includes(o.st) && (o.st !== 'walk' || o.climbAfter)).length < 2) { m.tree = pick(tr.trees.map((t, i) => [t, i])); m.st = 'walk'; m.to = [m.tree[0][0], m.tree[0][1]]; m.climbAfter = 1; } else { const a = rand(0, 6.28), r = rand(0, tr.r); m.to = m.baby && m.mom ? [m.mom.x + rand(-.8, .8), m.mom.z + rand(-.8, .8)] : [tr.x + Math.cos(a) * r, tr.z + Math.sin(a) * r]; m.st = 'walk'; m.climbAfter = 0; } } }
   else if (m.st === 'walk' || m.st === 'flee') {
     const [tx, tz] = m.st === 'flee' ? [m.tree[0][0], m.tree[0][1]] : m.to, dx = tx - m.x, dz = tz - m.z, l = hyp(dx, dz); want = m.st === 'flee' ? 3.3 : .85;
     if (l < .45 + want * .15) { if (m.st === 'flee' || m.climbAfter) { m.st = 'climb'; m.top = treeTop(m.tree[0], monkeys.indexOf(m) + (m.baby ? 1 : 0)); m.h = Math.atan2(m.tree[0][0] - m.x, m.tree[0][1] - m.z) || m.h; } else { m.st = 'sit'; m.T = rand(4, 12); m.groom = Math.random() < .5; } }
@@ -188,9 +189,20 @@ function poseMonkey(m, dt) {
 }
 const nearMonkey = () => { if (P.car || P.trip) return null; let b = null, bd = 1e9; for (const m of monkeys) { const d = hyp(m.x - P.x, m.z - P.z); if ((d < 3.4 || (m.st === 'perch' && d < 7)) && d < bd) { bd = d; b = m; } } return b; };
 function photoMonkey(m) { G.photoT = .35; sfx.noise(.08, 5000, .5); P.h = Math.atan2(m.x - P.x, m.z - P.z); G.monk = (G.monk || 0) + 1; const first = G.monk === 1; if (first) { G.money += 30; sfx.coin(); } toast((first ? 'Snap! +RM 30. ' : 'Snap! ') + MONKFACT[(G.monk - 1) % MONKFACT.length]); if (m.st === 'sit') { m.look = clamp(wrap(Math.atan2(P.x - m.x, P.z - m.z) - m.h), -1, 1); m.T = Math.max(m.T, 3); } save(); }
+let monkTold = 0;
+/* a pink M floats over the nearest monkey of each group until the player has taken three photos, so they can be spotted from far off */
+function markMonkeys() {
+  for (const t of TROOPS) {
+    let b = null, bd = 70; if ((G.monk || 0) < 3 && !P.trip && G.mode === 'play') for (const m of monkeys) if (m.troop === t) { const d = hyp(m.x - cam.x, m.z - cam.z) - (t.on === m ? 4 : 0); if (d < bd) { bd = d; b = m; } } t.on = b;
+    if (!t.pin) { if (!b) continue; const c = canvas(64, 64, g => { g.fillStyle = '#10201f'; g.beginPath(); g.arc(32, 32, 31, 0, 7); g.fill(); g.fillStyle = '#ff6fae'; g.beginPath(); g.arc(32, 32, 26, 0, 7); g.fill(); g.fillStyle = '#10201f'; g.font = '700 36px "Barlow Condensed",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('M', 32, 34); }); t.pin = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(c), depthTest: false, fog: false, toneMapped: false, transparent: true })); t.pin.renderOrder = 9; scene_.add(t.pin); }
+    t.pin.visible = !!b; if (b) { const k = clamp(bd * .06, .3, 3.4); t.pin.scale.set(k, k, 1); t.pin.position.set(b.x, b.y + .9 + k * .6 + Math.sin(G.t * 3) * .06, b.z); }
+  }
+}
 function stepMonkeys(dt) {
-  for (const tr of TROOPS) { const d = hyp(P.x - tr.x, P.z - tr.z), mine = monkeys.filter(m => m.troop === tr); if (d < 170 && !mine.length && quality < 3) { const moms = []; for (let i = 0; i < tr.k; i++) moms.push(makeMonkey(tr, false)); makeMonkey(tr, true, moms[0]); } else if (d > 230 && mine.length) for (const m of mine) { scene_.remove(m.g); monkeys.splice(monkeys.indexOf(m), 1); } }
+  if (!monkTold && !P.trip && G.mode === 'play' && !(G.toastT > 0) && TROOPS.some(t => hyp(P.x - t.x, P.z - t.z) < 45)) { monkTold = 1; toast(G.monk ? 'Monkeys nearby. Follow the M on the map' : 'Monkeys nearby! Follow the M on the map and take a photo for RM 30'); }
+  for (const tr of TROOPS) { const d = hyp(P.x - tr.x, P.z - tr.z), mine = monkeys.filter(m => m.troop === tr); if (d < 170 && !mine.length) { const moms = []; for (let i = 0; i < tr.k; i++) moms.push(makeMonkey(tr, false)); makeMonkey(tr, true, moms[0]); } else if (d > 230 && mine.length) for (const m of mine) { scene_.remove(m.g); monkeys.splice(monkeys.indexOf(m), 1); } }
   for (const m of monkeys) { monkeyBrain(m, dt); const far = hyp(m.x - cam.x, m.z - cam.z) > 95; m.g.visible = !far; if (!far) poseMonkey(m, dt); }
+  markMonkeys();
 }
 
 /* ---------- the straw hat ---------- */
@@ -232,7 +244,7 @@ function buildTourist(scene) {
   for (const s of PUMPS) buildStation(s);
   for (const s of BUSTOPS) placeStop(s); for (const [x, z] of SHELTERS) { const s = { n: '', x, z }; placeStop(s); if (BUSTOPS.some(o => hyp(o.sx - s.sx, o.sz - s.sz) < 26)) continue; s.n = roadName(s.bx, s.bz) || 'Bus stop'; BUSTOPS.push(s); } for (const s of BUSTOPS) buildStop(s);
   /* monkey trees */
-  for (const tr of TROOPS) for (const [x, z, s] of tr.trees) tree(x, z, Math.max(0, groundAt(x, z)), s);
+  { let keep; TROOPS.forEach((tr, i) => { if (i === 2) keep = seed; for (const [x, z, s] of tr.trees) tree(x, z, Math.max(0, groundAt(x, z)), s); }); seed = keep; }   // the gate's trees leave the random row as it was
   /* stall keepers and a queue for the cendol */
   const look = () => LOOKS[Math.floor(Math.random() * (LOOKS.length - 1))];
   for (const [x, z, h] of STALLS) LOCALS.push({ x: x - Math.sin(h) * 1.15, z: z - Math.cos(h) * 1.15, h, st: 'stand', look: look(), kind: 'sell' });
@@ -284,7 +296,7 @@ function touristTip(E) {
   const c = P.car; if (c) { if (fill) return `Filling up… ${Math.round(fill.c.fuel * 100)}%`; const s = atPump(); if (s) { if (c.fuel !== undefined && c.fuel > .97) return 'Full tank'; return speed(c) > 1.5 ? 'Stop at the pump to fill up' : `${E}Fill up, RM ${Math.max(1, Math.ceil((1 - (c.fuel ?? .6)) * TANKRM(c)))}`; } if (c.fuel === 0 && !c.T.pedal) return 'Out of petrol'; return ''; }
   return '';
 }
-const touristBlips = b => { for (const s of PUMPS) if (G.mode === 'map' || hyp(s.x - P.x, s.z - P.z) < 420) b(s.x, s.z, '#ff9a3c', 'P'); for (const s of BUSTOPS) if (hyp(s.sx - P.x, s.sz - P.z) < 140 || G.mode === 'map') b(s.sx, s.sz, '#4b8bff', 'B'); };
+const touristBlips = b => { for (const t of TROOPS) if (G.mode === 'map' || hyp(t.x - P.x, t.z - P.z) < 420) b(t.x, t.z, '#ff6fae', 'M'); for (const s of PUMPS) if (G.mode === 'map' || hyp(s.x - P.x, s.z - P.z) < 420) b(s.x, s.z, '#ff9a3c', 'P'); for (const s of BUSTOPS) if (hyp(s.sx - P.x, s.sz - P.z) < 140 || G.mode === 'map') b(s.sx, s.sz, '#4b8bff', 'B'); };
 function touristStep(dt) {
   if (G.mode === 'title') return; fuelStep(dt); busStep(dt); stepMonkeys(dt); dressHat();
   const c = P.car, f = $('fuel'); if (c && f) { const v = c.T.pedal ? 0 : clamp(c.fuel ?? 1, 0, 1); $('gas').hidden = !!c.T.pedal; f.style.width = v * 100 + '%'; f.style.background = v < .15 ? '#ff4b3e' : '#f7b52c'; }
