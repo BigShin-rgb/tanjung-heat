@@ -112,7 +112,7 @@ function towns(scene) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(FLIES.flat(), 3)); flyPts = new THREE.Points(g, new THREE.PointsMaterial({ map: tex(canvas(32, 32, g => { const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(.3, '#bbb'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); })), size: .45, color: '#c4ff3c', transparent: true, fog: false, toneMapped: false, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); flyPts.matrixAutoUpdate = false; scene.add(flyPts);
 }
 function urnTo(u, p, a, b) { const S = Math.sin(p.ry), K = Math.cos(p.ry); u.x = p.x + a * K + b * S; u.z = p.z - a * S + b * K; HOLY.push([p.x, p.z, 30]); }
-{ const lm = landmarks; landmarks = s => { lm(s); seeded(6161, () => { secondBridge(); railway(s); towns(s); }); };
+{ const lm = landmarks; landmarks = s => { lm(s); steps(6161, [secondBridge, () => railway(s), () => towns(s)]); };
   const st = penangStep; penangStep = dt => { st(dt); toll2Step(); if (flyPts) { flyPts.visible = nightness > .05 && P.z > 1700; flyPts.material.opacity = nightness * (.55 + .45 * Math.sin(G.t * 3.1)); } };
   const ex = penangExtras; void ex; }
 Object.assign(PLACE, { butter: ['Butterworth', 922, 440], sentral: ['Penang Sentral', 985, 216], bm: ['Bukit Mertajam', 1404, 690], anne: ['St Anne’s', 1530, 752], kawan: ['Batu Kawan', 1030, 1690], stad: ['Stadium', ML.stadium.x, ML.stadium.z], tebal: ['Nibong Tebal', 1262, 2270], bridge2: ['Second bridge', 150, 1600] });

@@ -162,7 +162,7 @@ after('U', (x, z) => { for (const [a, b] of [[-17, -17], [18, 15], [-18, 15]]) {
 const SHELTERS = [];   // the bus shelters along the town pavements are built in tourist.js
 function busStop_(F, u) { for (const s of [-1, 1]) for (const o of [-.9, .5]) F.cyl('gloss', u + s * 2.2, .16, o, .05, 2.5, '#5a6468'); F.box('plain', u, 2.62, -.2, 5, .12, 2, '#1f4f8a'); F.box('gloss', u, .7, -.95, 4.4, 1.7, .04, '#a9bcc0'); F.box('gloss', u - .4, .6, -.55, 3, .07, .4, '#c98a1e'); for (const s of [-1, 1]) F.box('gloss', u - .4 + s * 1.2, .16, -.55, .07, .45, .3, '#5a6468'); F.board(24, u, 2.74, .5, 2.2, .5); F.poster(10, u + 1.6, .95, -.88, .8); }
 function pavements() {
-  for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) seeded(4000 + r * 61 + c * 7, () => {
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) later(() => seeded(4000 + r * 61 + c * 7, () => {
     const [x, z] = bc(c, r), k = ZONES[r][c];
     for (let a = 0; a < 4; a++) {
       const F = F4(x + [0, 31.9, 0, -31.9][a], z + [31.9, 0, -31.9, 0][a], a), row = k === 'H' && a % 2 === 0; if (a === 0 && x === -40 && z === -200) continue;
@@ -177,7 +177,7 @@ function pavements() {
       if ((r * 4 + c * 3 + a) % 9 === 0 && !'YV'.includes(k)) SHELTERS.push([F.X(4.6, 0), F.Z(4.6, 0)]);
     }
     for (const [a, b] of [[rr(-24, 24), 38 + rr(-1, 1)], [38 + rr(-1, 1), rr(-24, 24)]]) { add(B('ground'), GEO.cyl, mat(x + a, .012, z + b, .42, .02, .42), '#5a5b5c'); add(B('ground'), GEO.cyl, mat(x + a, .014, z + b, .34, .02, .34), '#454647'); } for (let i = 0; i < 2; i++) { flat('ground', x + 40 + rr(-4, 4), z + rr(-22, 22), rr(1.2, 2.6), rr(2, 5), .012, '#434445'); flat('ground', x + rr(-22, 22), z + 40 + rr(-4, 4), rr(2, 5), rr(1.2, 2.6), .012, '#525354'); }
-  });
+  }));
 }
-{ const ex = penangExtras; penangExtras = scene => { ex(scene); pavements(); const t = tex(drawSheet()), o = { map: t, vertexColors: true, transparent: true, emissive: new THREE.Color('#fff'), emissiveMap: t, emissiveIntensity: .1, polygonOffset: true, polygonOffsetFactor: -1 }; cityMats.board = coarse ? new THREE.MeshLambertMaterial(o) : new THREE.MeshStandardMaterial({ ...o, roughness: .75, envMapIntensity: .4 }); };
+{ const ex = penangExtras; penangExtras = scene => { ex(scene); later(pavements); later(() => { const t = tex(drawSheet()), o = { map: t, vertexColors: true, transparent: true, emissive: new THREE.Color('#fff'), emissiveMap: t, emissiveIntensity: .1, polygonOffset: true, polygonOffsetFactor: -1 }; cityMats.board = coarse ? new THREE.MeshLambertMaterial(o) : new THREE.MeshStandardMaterial({ ...o, roughness: .75, envMapIntensity: .4 }); }); };
   const st = setTime; setTime = (...a) => { st(...a); if (cityMats.board) cityMats.board.emissiveIntensity = lerp(.08, .6, nightness); }; }

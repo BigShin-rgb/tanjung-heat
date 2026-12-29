@@ -46,7 +46,7 @@ function touchables() {
   }
   SOLIDLOG.ms = Math.round(performance.now() - t0);
 }
-{ const ex = penangExtras; penangExtras = scene => { ex(scene); touchables(); }; }
+{ const ex = penangExtras; penangExtras = scene => { ex(scene); later(touchables); }; }
 
 /* ---------- sitting ---------- */
 nearSeat = () => { if (P.y > 60) return null; let b = null, bd = 1.45; for (const s of SEATLIST) { if (Math.abs(s.x - P.x) > 1.5 || Math.abs(s.z - P.z) > 1.5 || Math.abs(s.g - P.y) > 1.2) continue; const d = hyp(P.x - s.x, P.z - s.z); if (d < bd && !peds.some(p => p.state !== 'walk' && hyp(p.x - s.x, p.z - s.z) < .55)) { bd = d; b = s; } } return b; };

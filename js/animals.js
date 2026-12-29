@@ -190,12 +190,12 @@ function animalBrain(a, dt, cam) {
   const cd = hyp(a.x - cam.x, a.y - cam.y, a.z - cam.z); a.g.visible = cd < 95; if (!a.g.visible) return; const nr = cd < (coarse ? 0 : 13); a.near.visible = nr; a.far.visible = !nr; a.fur.visible = cd < (coarse ? 6 : 9) && (quality < 2 || a.S.shag); if (a.wh) a.wh.visible = cd < 5; a.near.castShadow = a.far.castShadow = cd < 30; poseAnimal(a, dt);
 }
 const scareAnimals = r => { for (const a of animals) { const dx = a.x - P.x, dz = a.z - P.z, d = hyp(dx, dz); if (d < r && a.state !== 'flee' && a.state !== 'angry') { if (a === P.pet) endPet(); a.state = 'flee'; a.follow = 0; a.T = rand(2, 3.5); a.to = [a.x + dx / (d + .1) * 20, a.z + dz / (d + .1) * 20]; } } };
-function stockAnimals(first) {
+function stockAnimals(first, cap = 99) {
   for (const a of [...animals]) if (hyp(a.x - P.x, a.z - P.z) > 115 && a !== P.pet) dropAnimal(a); const max = coarse || quality > 1 ? 6 : 12; let cats = animals.filter(a => a.kind === 'cat').length;
   const add = (k, x, z) => { const have = animals.map(a => a.c), free = COATS[k].filter(c => !have.includes(c)), a = makeAnimal(k, x, z, pick(free.length ? free : COATS[k])); a.y = Math.max(0, groundAt(x, z)) + curb(x, z); if (Math.random() < .4) { a.state = 'walk'; a.sit = 0; } return a; };
   if (first && !animals.length) for (const [k, x, z] of [['cat', 249.6, 11.6], ['dog', 249.4, 14.4]]) if (hyp(x - P.x, z - P.z) < 95 && !inSolid(x, .5, z)) { const a = add(k, x, z); a.state = 'sit'; a.T = 40; a.h = 1.2; if (k === 'cat') cats++; }
   HOMEDOGS.forEach((c, i) => { const [x, z] = HOME[i], d = hyp(x - P.x, z - P.z); if (d > 100 || animals.some(a => a.c === c) || (!first && d > 9 && inView(x, z, 60))) return; const a = makeAnimal('dog', x, z, c); a.y = groundAt(x, z) + curb(x, z); a.state = 'sit'; a.T = 60; a.h = -1.4; a.near.castShadow = true; });
-  for (let i = 0; i < (first ? 90 : 3) && animals.length < max + 2; i++) { const [X, Z] = bc(Math.floor(rand(0, 6)), Math.floor(rand(0, 6))), e = Math.floor(rand(0, 4)), q = rand(29.5, 31.8), t = rand(-q, q), x = X + (e < 2 ? t : e === 2 ? q : -q), z = Z + (e === 0 ? q : e === 1 ? -q : t), d = hyp(x - P.x, z - P.z); if (d > 95 || d < 9 || (!first && inView(x, z, 80)) || inSolid(x, .5, z)) continue; const k = cats * 5 <= animals.length * 3 ? 'cat' : 'dog'; if (k === 'cat') cats++; add(k, x, z); }
+  for (let i = 0; i < (first ? 90 : 3) && animals.length < Math.min(max + 2, cap); i++) { const [X, Z] = bc(Math.floor(rand(0, 6)), Math.floor(rand(0, 6))), e = Math.floor(rand(0, 4)), q = rand(29.5, 31.8), t = rand(-q, q), x = X + (e < 2 ? t : e === 2 ? q : -q), z = Z + (e === 0 ? q : e === 1 ? -q : t), d = hyp(x - P.x, z - P.z); if (d > 95 || d < 9 || (!first && inView(x, z, 80)) || inSolid(x, .5, z)) continue; const k = cats * 5 <= animals.length * 3 ? 'cat' : 'dog'; if (k === 'cat') cats++; add(k, x, z); }
 }
 
 /* ---------- petting ---------- */

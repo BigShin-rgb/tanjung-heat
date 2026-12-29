@@ -32,14 +32,17 @@ function add(b, geo, m, color, us = 1, vs = 1) {
   }
 }
 function cells(b, size) {                                    // splits a batch into city blocks, so blocks out of view are skipped
-  const M = new Map(), P = b.p; for (let i = 0; i < P.length; i += 9) { const k = Math.floor((P[i] + P[i + 3] + P[i + 6]) / 3 / size) + ',' + Math.floor((P[i + 2] + P[i + 5] + P[i + 8]) / 3 / size); let q = M.get(k); if (!q) M.set(k, q = newBatch()); for (let e = 0; e < 9; e++) { q.p.push(P[i + e]); q.n.push(b.n[i + e]); q.c.push(b.c[i + e]); } for (let e = 0, j = i / 3 * 2; e < 6; e++) q.u.push(b.u[j + e]); }
-  return [...M.values()];
+  const M = new Map(); cellsPart(M, b, size, 0, b.p.length); return [...M.values()];
 }
-function bySize(b) {                                           // [large or high triangles, small ones near the ground]
-  const out = [newBatch(), newBatch()], P = b.p, E = 1.3 * 1.3, e2 = (i, j) => (P[i] - P[j]) ** 2 + (P[i + 1] - P[j + 1]) ** 2 + (P[i + 2] - P[j + 2]) ** 2;
-  for (let i = 0; i < P.length; i += 9) { const q = out[P[i + 1] < 6 && P[i + 4] < 6 && P[i + 7] < 6 && e2(i, i + 3) < E && e2(i + 3, i + 6) < E && e2(i, i + 6) < E ? 1 : 0]; for (let e = 0; e < 9; e++) { q.p.push(P[i + e]); q.n.push(b.n[i + e]); q.c.push(b.c[i + e]); } for (let e = 0, j = i / 3 * 2; e < 6; e++) q.u.push(b.u[j + e]); }
-  return out;
+function cellsPart(M, b, size, from, to) {
+  const P = b.p; for (let i = from; i < to; i += 9) { const k = Math.floor((P[i] + P[i + 3] + P[i + 6]) / 3 / size) + ',' + Math.floor((P[i + 2] + P[i + 5] + P[i + 8]) / 3 / size); let q = M.get(k); if (!q) M.set(k, q = newBatch()); for (let e = 0; e < 9; e++) { q.p.push(P[i + e]); q.n.push(b.n[i + e]); q.c.push(b.c[i + e]); } for (let e = 0, j = i / 3 * 2; e < 6; e++) q.u.push(b.u[j + e]); }
 }
+function sizePart(out, b, from, to) {                          // [large or high triangles, small ones near the ground]
+  const P = b.p, E = 1.3 * 1.3, e2 = (i, j) => (P[i] - P[j]) ** 2 + (P[i + 1] - P[j + 1]) ** 2 + (P[i + 2] - P[j + 2]) ** 2;
+  for (let i = from; i < to; i += 9) { const q = out[P[i + 1] < 6 && P[i + 4] < 6 && P[i + 7] < 6 && e2(i, i + 3) < E && e2(i + 3, i + 6) < E && e2(i, i + 6) < E ? 1 : 0]; for (let e = 0; e < 9; e++) { q.p.push(P[i + e]); q.n.push(b.n[i + e]); q.c.push(b.c[i + e]); } for (let e = 0, j = i / 3 * 2; e < 6; e++) q.u.push(b.u[j + e]); }
+}
+const inParts = (b, f) => { for (let i = 0; i < b.p.length; i += 360000) later(() => f(i, Math.min(b.p.length, i + 360000))); };   // a long list, 40,000 triangles at a time
+const cellSteps = (b, size, f) => { const M = new Map(); inParts(b, (i, j) => cellsPart(M, b, size, i, j)); later(() => { for (const part of M.values()) later(() => f(part)); M.clear(); }); };
 const blocks = [], wide = [];
 function toGeo(b) {
   const g = new THREE.BufferGeometry();
@@ -320,6 +323,16 @@ const BUILD = {
 
 /* ---------- put the island together ---------- */
 let sky, sea, sun, hemi, lampGlow, lampPool, cityMats = {}, stars;
+/* Penang is built in many small steps with a pause between them, so the browser never sees a frozen page.
+   later(f) adds a step; one added while another step runs comes straight after it, so the building order never changes.
+   steps(n, list) shares one row of random numbers across several steps, as seeded(n, f) does within one. */
+let STEPS = [], inner = null, stepsAll = 0, stepsRun = 0; const stepLog = [];
+const later = f => { (inner || STEPS).push(f); stepsAll++; };
+const steps = (n, list) => { let own = n; for (const f of list) later(() => { const s = seed; seed = own; f(); own = seed; seed = s; }); };
+const airway = new MessageChannel(), waiting = []; airway.port1.onmessage = () => waiting.shift()(); const breathe = () => new Promise(r => { waiting.push(r); airway.port2.postMessage(0); });   // lets the browser react and redraw; unlike a timer it is not slowed down in a background tab
+async function runSteps(say) {
+  let t = performance.now(); while (STEPS.length) { const f = STEPS.shift(), a = performance.now(); inner = []; f(); STEPS = inner.concat(STEPS); inner = null; stepsRun++; const b = performance.now(); if (b - a > 90) stepLog.push([Math.round(b - a), String(f).slice(0, 90)]); if (b - t > 24) { say && say(stepsRun / stepsAll); await breathe(); t = performance.now(); } }
+}
 function buildWorld(scene) {
   const road = '#4a4b4c', line = '#d9d5c8', yellow = '#c9a548';
   flat('ground', 7.5, 0, 509, 524, -.03, '#a99d86');                              // island base and promenades
@@ -330,20 +343,21 @@ function buildWorld(scene) {
     for (let k = -3; k <= 3; k++) { flat('ground', g, m + k * 8, .18, 3.4, .02, line); flat('ground', m + k * 8, g, 3.4, .18, .02, line); }
     for (const s of [-1, 1]) for (let k = -2; k <= 2; k++) { flat('ground', g + k * 2.4, m + s * 31, 1.1, 2.6, .02, line); flat('ground', m + s * 31, g + k * 2.4, 2.6, 1.1, .02, line); }
   }
-  for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) {
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) later(() => {
     const [x, z] = bc(c, r); box('ground', x, -.1, z, 66, .26, 66, '#b3a78f');
     for (const [a, b, w, d] of [[0, -32.8, 66, .4], [0, 32.8, 66, .4], [-32.8, 0, .4, 66], [32.8, 0, .4, 66]]) flat('ground', x + a, z + b, w, d, .165, '#e6ded0');
     for (const s of [-1, 1]) for (const o of [33.7, 34]) { flat('ground', x, z + s * o, 50, .11, .021, yellow); flat('ground', x + s * o, z, .11, 50, .021, yellow); }
     for (const s of [-1, 1]) for (const e of [-1, 1]) for (let i = 0; i < 7; i++) { const q = e * (32.4 - i), k = i % 2 ? '#2f3132' : '#dedbd1'; box('ground', x + q, 0, z + s * 33.05, 1, .165, .14, k); box('ground', x + s * 33.05, 0, z + q, .14, .165, 1, k); }
     BUILD[ZONES[r][c]](x, z);
     for (const s of [-1, 1]) { lamp(x + s * 16, z - 32, 0, -1); lamp(x - s * 16, z + 32, 0, 1); lamp(x - 32, z + s * 16, -1, 0); lamp(x + 32, z - s * 16, 1, 0); }
-  }
-  // seafronts
+  });
+  later(() => {   // seafronts
   for (let x = -232; x <= 236; x += 13) { palm(x, -256); box('plain', x + 6, 0, -260.6, 12.6, .9, .4, '#e9e0cb'); }
   for (let z = -240; z < 250; z += 14) { if (Math.abs(z - 110) > 13) box('plain', 261, 0, z, .3, .9, PIERS.some(p => Math.abs(p - z) < 10) ? 5 : 13.6, '#e9e0cb'); if (Math.abs(z) > 70 && Math.abs(z + 150) > 9) palm(257, z + 5); }
   for (let x = -232; x <= 236; x += 17) if (Math.abs(x + 80) > 13 && x < 205) palm(x, 255);
   clockTower(255, -150);
-  // clan jetties: timber walkways with houses on stilts
+  });
+  later(() => {   // clan jetties: timber walkways with houses on stilts
   for (const p of PIERS) {
     box('plain', 303, -.16, p, 86, .16, 5, '#8a6a4b'); for (let x = 264; x < 346; x += 6) for (const s of [-2.2, 2.2]) cyl('plain', x, -4, p + s, .16, 4, '#5f4936', 'cyl8');
     for (let i = 0; i < 7; i++) { const x = 270 + i * 10, z = p + 6.3; if (i === 6 && p === 60) continue; box('plain', x, -.1, z, 9, 3.4, 7, pick2(['#7fa7a0', '#c98d63', '#d6b26a', '#9db3bd', '#b8705a'])); gable('roof', x, 3.3, z, 9.8, 1.8, 8.2, pick2(['#8c9498', '#9b5b43', '#76848a'])); box('glow', x - 2, 1, z - 3.55, 1.4, 1.2, .1, '#ffd592'); box('plain', x + 2, 0, z - 3.55, 1.1, 2.2, .1, '#8c1c13'); ball('lantern', x + 3.6, 2.6, z - 3.9, .28, '#e2402f'); solid(x, z, 9, 7, 5); for (const s of [-3, 3]) cyl('plain', x + s, -4, z + 2, .14, 4, '#5f4936', 'cyl8'); }
@@ -358,12 +372,15 @@ function buildWorld(scene) {
   for (const z of [-110, -40]) { for (const a of [-6, 6]) for (const b of [-5, 5]) box('plain', 904 + BX + a, 0, z + b, 1, 32, 1, '#d8412f'); box('plain', 896 + BX, 32, z, 44, 2, 3, '#d8412f'); }
   sign('SELAMAT DATANG KE BUTTERWORTH', 966 + BX, 11, 160, 20, 3, -Math.PI / 2, '#14623a', '#ffffff'); for (const s of [-1, 1]) box('plain', 966.3 + BX, 0, 160 + s * 10.2, .5, 12, .5, '#777');
   sign('PENANG BRIDGE', 263, 9, 160, 17, 3, -Math.PI / 2, '#14623a', '#ffffff'); for (const s of [-1, 1]) box('plain', 263.3, 0, 160 + s * 9.6, .5, 10, .5, '#777'); });
+  });
 
-  buildIsland(scene);
-  { const X = SUMMIT.x - 14, Z = SUMMIT.z, y = groundAt(X, Z + 6); box('plain', X, y - 5, Z + 14, 22, 10, 10, '#fff3dc'); gable('roof', X, y + 5, Z + 14, 25, 3.6, 13, '#a5462f'); solid(X, Z + 14, 22, 10, y + 9, y - 6); for (let i = -4; i <= 4; i++) box('glow', X + i * 2.3, y + 1.4, Z + 8.95, 1.2, 2, .1, '#ffd592'); sign('PENANG HILL', X, y + 6.2, Z + 7.3, 12, 2.2, Math.PI, '#14623a', '#ffffff'); }
-  landmarks(scene);
-  penangExtras(scene);
-
+  later(() => buildIsland(scene));
+  later(() => { const X = SUMMIT.x - 14, Z = SUMMIT.z, y = groundAt(X, Z + 6); box('plain', X, y - 5, Z + 14, 22, 10, 10, '#fff3dc'); gable('roof', X, y + 5, Z + 14, 25, 3.6, 13, '#a5462f'); solid(X, Z + 14, 22, 10, y + 9, y - 6); for (let i = -4; i <= 4; i++) box('glow', X + i * 2.3, y + 1.4, Z + 8.95, 1.2, 2, .1, '#ffd592'); sign('PENANG HILL', X, y + 6.2, Z + 7.3, 12, 2.2, Math.PI, '#14623a', '#ffffff'); });
+  later(() => landmarks(scene));
+  later(() => penangExtras(scene));
+  later(() => dressWorld(scene));
+}
+function dressWorld(scene) {
   /* materials */
   const T = (k, m, code, rough = .9, env = .5, metal = 0) => { const o = coarse ? new THREE.MeshLambertMaterial({ vertexColors: true, ...m }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal, envMapIntensity: env, ...m }); if (code) weather(o, code); cityMats[k] = o; return o; };
   const em = (c, g) => ({ map: tex(c, 1), emissive: new THREE.Color('#fff'), emissiveMap: tex(g, 1), emissiveIntensity: 0 });
@@ -374,11 +391,13 @@ function buildWorld(scene) {
   T('roof', { side: THREE.DoubleSide, ...bump({ map: tex(canvas(256, 256, g => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const v = 205 + (i * 37 + j * 53) % 45, q = g.createLinearGradient(i * 32, 0, i * 32 + 32, 0); q.addColorStop(0, `rgb(${v * .62},${v * .62},${v * .62})`); q.addColorStop(.45, `rgb(${v},${v},${v})`); q.addColorStop(1, `rgb(${v * .7},${v * .7},${v * .7})`); g.fillStyle = q; g.fillRect(i * 32, j * 32, 32, 32); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(i * 32, j * 32, 32, 3); } }), 1) }, .045) });
   cityMats.glow = new THREE.MeshBasicMaterial({ vertexColors: true }); cityMats.lantern = new THREE.MeshBasicMaterial({ vertexColors: true });
   for (const k of ['plain', 'gloss']) {                        // small street-level parts are drawn only near the camera
-    const [big, small] = bySize(batches[k]); batches[k] = big; for (const part of cells(small, 40)) { const m = new THREE.Mesh(packGeo(part, cityMats[k]), cityMats[k]); m.geometry.computeBoundingSphere(); m.userData.far = coarse ? 55 : 105; m.userData.shade = !coarse; m.receiveShadow = true; m.castShadow = false; m.matrixAutoUpdate = false; blocks.push(m); scene.add(m); }
+    const out = [newBatch(), newBatch()], all = batches[k]; inParts(all, (i, j) => sizePart(out, all, i, j)); later(() => { batches[k] = out[0]; cellSteps(out[1], 40, part => { const m = new THREE.Mesh(packGeo(part, cityMats[k]), cityMats[k]); m.geometry.computeBoundingSphere(); m.userData.far = coarse ? 55 : 105; m.userData.shade = !coarse; m.receiveShadow = true; m.castShadow = false; m.matrixAutoUpdate = false; blocks.push(m); scene.add(m); }); });
   }
-  for (const k in batches) for (const part of cells(batches[k], ['plain', 'gloss', 'foliage', 'frond', 'lantern', 'glow'].includes(k) ? 110 : 250)) { const m = new THREE.Mesh(packGeo(part, cityMats[k]), cityMats[k]); m.geometry.computeBoundingSphere(); m.matrixAutoUpdate = false; wide.push(m); m.castShadow = !['ground', 'tile', 'wire', 'mural', 'lantern'].includes(k); m.receiveShadow = k !== 'glow'; if (k === 'foliage' || k === 'frond') m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: cityMats[k].map, alphaTest: .45, side: THREE.DoubleSide }); if (coarse && k === 'gloss') m.castShadow = false; scene.add(m); }
-  for (const k in batches) delete batches[k];
-  plantForest(scene);
+  later(() => { for (const k in batches) { cellSteps(batches[k], ['plain', 'gloss', 'foliage', 'frond', 'lantern', 'glow'].includes(k) ? 110 : 250, part => { const m = new THREE.Mesh(packGeo(part, cityMats[k]), cityMats[k]); m.geometry.computeBoundingSphere(); m.matrixAutoUpdate = false; wide.push(m); m.castShadow = !['ground', 'tile', 'wire', 'mural', 'lantern'].includes(k); m.receiveShadow = k !== 'glow'; if (k === 'foliage' || k === 'frond') m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: cityMats[k].map, alphaTest: .45, side: THREE.DoubleSide }); if (coarse && k === 'gloss') m.castShadow = false; scene.add(m); }); later(() => { delete batches[k]; }); } });
+  later(() => plantForest(scene));
+  later(() => lightWorld(scene));
+}
+function lightWorld(scene) {
   signs.forEach(s => scene.add(s));
 
   /* street light glow */

@@ -50,6 +50,7 @@ const FX = { on: false, wet: 0, u: null };
     main = new THREE.WebGLMultisampleRenderTarget(w, h, { depthBuffer: true, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType), encoding: THREE.sRGBEncoding }); main.samples = 4; ao = rt(w / 2, h / 2); rf = rt(w / 2, h / 2); b1 = rt(w / 4, h / 4); b1t = rt(w / 4, h / 4); b2 = rt(w / 10, h / 10); b2t = rt(w / 10, h / 10);
   };
   const pass = (r, m, to) => { quadM.material = m; r.setRenderTarget(to); r.render(sc, cam0); };
+  FX.parts = r => { if (!M) return []; fit(r); const to = rt(8, 8); return [M.ao, M.ssr, M.br, M.blur, M.end].map((m, i) => () => { pass(r, m, to); r.setRenderTarget(null); if (i === 4) to.dispose(); }); };   // readies one picture effect at a time
   const blur = (r, src, tmp, out, k) => { const u = M.blur.uniforms; u.tC.value = src.texture; u.dir.value.set(k / out.width, 0); pass(r, M.blur, tmp); u.tC.value = tmp.texture; u.dir.value.set(0, k / out.height); pass(r, M.blur, out); };
   FX.render = (r, scene, cam, o) => {
     if (!FX.on) { r.render(scene, cam); return; }

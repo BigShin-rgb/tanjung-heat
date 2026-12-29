@@ -54,7 +54,7 @@ function buildIsland(scene) {
     if (!I.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(I); g.computeBoundingSphere();
     const q = new THREE.Mesh(g, m); q.receiveShadow = true; q.matrixAutoUpdate = false; q.userData.far = 1500; wide.push(q); scene.add(q);
   }
-  layRoads(); roadside(); seeded(808, butterworth);
+  later(layRoads); later(roadside); steps(808, [butterworth]);
 }
 const JP = RS.filter(q => q.j && !q.r.hill).map(q => [q.x, q.z]);
 function pave(ax, az, bx, bz, w, c = '#a39a88') { const l = hyp(bx - ax, bz - az), n = Math.max(1, Math.round(l / 5)), ux = (bx - ax) / l, uz = (bz - az) / l, at = (t, o) => { const x = ax + (bx - ax) * t - uz * o, z = az + (bz - az) * t + ux * o; return [x, Math.max(0, hillH(x, z)) + .055, z]; }; for (let i = 0; i < n; i++) for (const [o, p] of [[-w / 2, 0], [0, w / 2]]) quad('ground', at(i / n, o), at(i / n, p), at((i + 1) / n, p), at((i + 1) / n, o), undefined, c); }
@@ -77,8 +77,8 @@ const flatDesign = i => { tower('flat', 0, -1.5, 30, 12, FLATH[i], FLATC[i]); co
 const OUTPARK = [];
 function roadside() {                                         // homes, flats and shops along the outer roads
   const rural = { 'Jalan Teluk Bahang': .16, 'Jalan Sungai Pinang': .3, 'Jalan Tun Sardon': .16, 'Jalan Teluk Kumbar': .3, 'Jalan Kebun Bunga': .22, 'Jalan Bukit Bendera': .3, 'Jalan Batu Ferringhi': .34, 'Lintang Bayan Lepas': .06, 'Persiaran Cassia': .12, 'Jalan Batu Kawan': .3, 'Jalan Sungai Udang': .3 }, wall = ['#f2e3c2', '#bfd8d2', '#eec6a8', '#d4dfb4', '#e8e4da', '#e9c9c0', '#c9d5e0']; let shops = 0;
-  seeded(9071, () => {
-    for (const r of ROADS) if (!r.hill && !r.fast && r.n !== 'Penang Bridge') for (let i = 3; i < r.s.length - 2; i += 4) for (const e of [-1, 1]) for (const row of coarse ? [0] : [0, 1]) {
+  steps(9071, ROADS.filter(r => !r.hill && !r.fast && r.n !== 'Penang Bridge').map(r => () => {
+    for (let i = 3; i < r.s.length - 2; i += 4) for (const e of [-1, 1]) for (const row of coarse ? [0] : [0, 1]) {
       const q = r.s[i], dens = rural[r.n] || .72; if (R() > dens * (coarse ? .6 : 1)) continue; const ux = -q.tz * e, uz = q.tx * e, k = R(), type = dens < .4 || (row && k > .16) ? 'house' : k < .5 ? 'house' : k < .72 ? 'flat' : shops < 16 ? 'shop' : 'house';
       if (row && dens < .4) continue; const [hw, hd, off0] = type === 'house' ? [7, 6, 14] : type === 'flat' ? [16, 7.5, 16] : [14, 8, 14.5], off = off0 + row * 21, X = q.x + ux * (r.w + off), Z = q.z + uz * (r.w + off); if (inTown(X, Z, 20) || inSlab(X, Z, 8) || taken(X, Z, Math.max(hw, hd))) continue;
       let lo = 99, hi = -99, ok = true; for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const x = X + q.tx * a * hw + ux * b * hd, z = Z + q.tz * a * hw + uz * b * hd, y = hillH(x, z); lo = Math.min(lo, y); hi = Math.max(hi, y); if (roadGap(x, z) < r.w + 4 || ISLE.shore(x, z) < 15) { ok = false; break; } } if (!ok || hi - lo > 2.6 || lo < -.5) continue;
@@ -91,7 +91,7 @@ function roadside() {                                         // homes, flats an
       }, hi);
       if (i % 3 === 0 && !row) { const a = q.x + ux * (r.w - 1.2), b = q.z + uz * (r.w - 1.2); OUTPARK.push({ x: a, z: b, h: Math.atan2(q.tx * -e, q.tz * -e) }); }
     }
-  });
+  }));
 }
 const site = (x, z, w, d, c) => { box('ground', x, -.1, z, w, .26, d, c); KERBS.push([x, z, w / 2, d / 2]); };
 
@@ -250,7 +250,7 @@ function placesStep(dt) {
   arrivals(dt); if (!P.pray && josses.parent) scene_.remove(josses);
   if ((smokeT -= dt) < 0) { smokeT = .22; for (const u of URNS) if (hyp(P.x - u.x, P.z - u.z) < 60) puff(u.x + rand(-.5, .5), 2, u.z + rand(-.5, .5), '#d6d2ca', .3, 3.4, rand(-.1, .1), .7, rand(-.1, .1), -.1, .5); }
 }
-{ const st = penangStep; penangStep = dt => { st(dt); placesStep(dt); }; const ex = penangExtras; penangExtras = s => { ex(s); for (const u of URNS) FUN.push([u.x, u.z, 3.4, 'Light joss sticks and pray', () => startPray(u)]); }; }
+{ const st = penangStep; penangStep = dt => { st(dt); placesStep(dt); }; const ex = penangExtras; penangExtras = s => { ex(s); later(() => { for (const u of URNS) FUN.push([u.x, u.z, 3.4, 'Light joss sticks and pray', () => startPray(u)]); }); }; }
 
 /* ---------- the paper map ---------- */
 function islandMap() {

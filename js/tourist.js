@@ -268,7 +268,7 @@ function hinBus(x, z) {
   box('plain', x, 4.6, z + 29.3, 14.6, .9, .7, deco); sign('HIN BUS ART MARKET', x, 5.05, z + 29.68, 12.5, .8, 0, deco, '#fff3dc'); sign('HIN BUS ART MARKET', x, 5.05, z + 28.92, 12.5, .8, Math.PI, deco, '#fff3dc');
   for (const [u, v] of [[-22, 22], [-12, 22], [10, 22]]) bench(x + u, z + v, 0);
 }
-{ const ex = penangExtras; penangExtras = scene => { ex(scene); touristExtras(scene); muralMesh(scene, LANGURS, HINBUS[0] + 25.53, 3.4, HINBUS[1] - 21, 12, 5.4, Math.PI / 2); }; }
+{ const ex = penangExtras; penangExtras = scene => { ex(scene); later(() => touristExtras(scene)); later(() => muralMesh(scene, LANGURS, HINBUS[0] + 25.53, 3.4, HINBUS[1] - 21, 12, 5.4, Math.PI / 2)); }; }
 
 /* ---------- names on the map and arrival cards ---------- */
 Object.assign(PLACE, { hinbus: ['Hin Bus Depot', -120, -40, 1], selamat: ['Lorong Selamat', -200, -40, 1] });

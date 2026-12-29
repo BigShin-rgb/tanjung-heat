@@ -90,4 +90,4 @@ function plantShrines(scene) {
   });
 }
 let shrineT = 0;
-{ const ex = penangExtras; penangExtras = s => { ex(s); plantShrines(s); }; const st = penangStep; penangStep = dt => { st(dt); if ((shrineT -= dt) < 0) { shrineT = .5; for (const u of SHRINES) if (hyp(P.x - u.x, P.z - u.z) < 40) puff(u.px, u.jy + .24, u.pz, '#d6d2ca', .07, 2.2, rand(-.05, .05), .35, rand(-.05, .05), -.1, .35); } }; }
+{ const ex = penangExtras; penangExtras = s => { ex(s); later(() => plantShrines(s)); }; const st = penangStep; penangStep = dt => { st(dt); if ((shrineT -= dt) < 0) { shrineT = .5; for (const u of SHRINES) if (hyp(P.x - u.x, P.z - u.z) < 40) puff(u.px, u.jy + .24, u.pz, '#d6d2ca', .07, 2.2, rand(-.05, .05), .35, rand(-.05, .05), -.1, .35); } }; }
