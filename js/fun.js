@@ -90,7 +90,7 @@ function closeAsk() { ASK.on = null; $('ask').hidden = true; }
 function answer(i) { const q = ASK.on; if (!q || !q.opts[i] || G.mode !== 'play') return; closeAsk(); q.opts[i][1](); }
 addEventListener('keydown', e => { const m = /^(?:Digit|Numpad)([1-3])$/.exec(e.code); if (m && ASK.on && !e.repeat) answer(m[1] - 1); });
 const pay = n => { if (G.money < n) { toast('Not enough money'); return false; } G.money -= n; if (n) sfx.coin(); return true; };
-const treat = (hp, k, s) => { P.hp = Math.min(100, P.hp + hp); if (k) G.boost = { k, t: 90 }; me.eat = 1; toast(s + (k ? `. ${BOOST[k]} for 90 seconds` : '')); };
+const treat = (hp, k, s) => { const was = P.hp; P.hp = Math.min(100, P.hp + hp); if (P.hp > was + .5) s += `. Health +${Math.round(P.hp - was)}`; if (k) G.boost = { k, t: 90 }; me.eat = 1; toast(s + (k ? `. ${BOOST[k]} for 90 seconds` : '')); };
 
 const KOPICODE = [['black coffee with sugar, iced', 'Kopi O peng', 'Kopi C', 'Teh peng'], ['black coffee, no sugar, iced', 'Kopi O kosong peng', 'Kopi peng', 'Teh C peng'], ['coffee with evaporated milk', 'Kopi C', 'Kopi O', 'Kopi poh'], ['extra strong coffee', 'Kopi gau', 'Kopi poh', 'Teh O'], ['hot tea, no milk, no sugar', 'Teh O kosong', 'Teh C', 'Teh peng'], ['weak coffee', 'Kopi poh', 'Kopi gau', 'Kopi O kosong']];
 const WRONGCUP = ['hot Milo with a raw egg inside', 'kopi with nine spoons of sugar', 'warm barley from yesterday', 'soup. Nobody knows why'];

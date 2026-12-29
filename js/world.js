@@ -19,12 +19,12 @@ const lin = c => new THREE.Color(c).convertSRGBToLinear();
 /* ---------- geometry batching: everything static becomes a few big meshes ---------- */
 const newBatch = () => ({ p: [], n: [], u: [], c: [] });
 const batches = {};
-const B = k => batches[k] || (batches[k] = newBatch());
+const B = k => batches[k] || (batches[k] = Object.assign(newBatch(), { q: [] }));   // q: where each shape starts and ends, for the solid-furniture pass
 const _v = new THREE.Vector3(), _nm = new THREE.Matrix3();
 function add(b, geo, m, color, us = 1, vs = 1) {
   const g = geo.index ? (geo._flat || (geo._flat = geo.toNonIndexed())) : geo;
   const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, C = color ? null : g.attributes.color, c = lin(color || '#fff');
-  _nm.getNormalMatrix(m);
+  _nm.getNormalMatrix(m); if (b.q) b.q.push(b.p.length, b.p.length + P.count * 3);
   for (let i = 0; i < P.count; i++) {
     _v.fromBufferAttribute(P, i).applyMatrix4(m); b.p.push(_v.x, _v.y, _v.z);
     _v.fromBufferAttribute(N, i).applyMatrix3(_nm).normalize(); b.n.push(_v.x, _v.y, _v.z);
@@ -136,15 +136,21 @@ raiseIsland(); const hillH = (x, z) => ISLE.h(x, z);
 const BX = 400;                                             // extra length that lets the bridge climb gently to its real 33 m clearance
 const BDX = -460, BDZ = 530;                                // the bridge is drawn from x 258, z 160, then moved here, to Gelugor
 const deck0 = x => 33 * smooth(262, 645, x) * (1 - smooth(917, 1300, x)), deckY = x => deck0(x - BDX);
+/* the second bridge: from Batu Maung to Batu Kawan, low over the water on many piers, in a double bend, rising only for its cable-stayed span */
+const B2A = -498, B2B = 800, B2M = 150, b2u = x => clamp((x - B2A) / (B2B - B2A), 0, 1), z2 = x => { const u = b2u(x); return 1606 + 94 * smooth(0, 1, u) + 62 * Math.sin(u * 6.283) * Math.sin(u * 3.1416) ** 2; };
+const y2 = x => 6 * smooth(B2A, B2A + 90, x) * (1 - smooth(B2B - 90, B2B, x)) + 24 * smooth(-210, 95, x) * (1 - smooth(205, 510, x));
+const SPANS = [], spanY = (s, t) => lerp(s.a[1], s.b[1], t) - s.sag * 4 * t * (1 - t);              // hanging walkways: two ends, half width, sag
 const DECKS = [];                                           // boardwalks over the sea: x, z, half width, half depth
 const PIERS = [20, 40, 60];
 function groundAt(x, z, y = 999) {
   if (Math.abs(z - 160 - BDZ) < 8.6 && x > 258 + BDX && x < 905 + BX + BDX) { const d = deckY(x); if (y > d - 3) return d; }
+  if (x > B2A - 1 && x < B2B + 1 && Math.abs(z - z2(x)) < 8.7) { const d = y2(x); if (y > d - 3) return d; }
+  if (x > -925 && x < -850 && z < -100 && z > -250) for (const s of SPANS) { const dx = s.b[0] - s.a[0], dz = s.b[2] - s.a[2], l = dx * dx + dz * dz, t = ((x - s.a[0]) * dx + (z - s.a[2]) * dz) / l; if (t < -.02 || t > 1.02 || Math.abs((x - s.a[0]) * dz - (z - s.a[2]) * dx) / Math.sqrt(l) > s.w) continue; const d = spanY(s, clamp(t, 0, 1)); if (y > d - 1.2) return d; }
   if (onPier(x, z)) return 0;
   if (x >= -247 && x <= 262 && Math.abs(z) <= 262) return 0;
   if (x > 834 && x < 1010 && z > 40 && z < 810) return 0;
   for (const d of DECKS) if (Math.abs(x - d[0]) < d[2] && Math.abs(z - d[1]) < d[3]) return 0;
-  if (x < 300) { const h = ISLE.h(x, z); if (h >= WATER - .25) return h; }
+  if (x < 300 || x > 700) { const h = ISLE.h(x, z); if (h >= WATER - .25) return h; }
   if (x > 260 && x < 345) for (const p of PIERS) if (Math.abs(z - p) < 2.6) return 0;
   return -99;
 }
@@ -160,6 +166,9 @@ for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) node(GRID[i], GRID[j]);
 for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) { if (i < 6) link(j * 7 + i, j * 7 + i + 1); if (j < 6) link(j * 7 + i, j * 7 + i + 7); }
 const ROADAT = islandGraph(node, link);
 { let p = nodes.findIndex(n => hyp(n.x + 202, n.z - 690) < 1); nodes[p].bridge = 1; for (let x = 345; x <= 1001 + BX; x += 105.5) { const n = node(x + BDX, 160 + BDZ, { bridge: 1, road: 'Penang Bridge' }); link(p, n); p = n; } for (const [x, z] of [[930, 640], [930, 560], [930, 480], [930, 400], [930, 320], [930, 240], [930, 160], [930, 90], [870, 76]]) { const n = node(x, z, { out: 1, road: 'Jalan Bagan Dalam' }); link(p, n); p = n; } }
+{ const by = (x, z) => nodes.filter(n => n.x > 600 && hyp(n.x - x, n.z - z) < 1)[0].i, tie = (x, z, L) => { const n = nodes.findIndex(q => q.out && !q.tied && hyp(q.x - x, q.z - z) < 1 && q.road !== 'Jalan Bagan Dalam'); for (const [a, b] of L) link(n, nodes.findIndex(q => q.i !== n && hyp(q.x - a, q.z - b) < 3)); };
+  tie(930, 90, [[930, 90]]); nodes.filter(n => n.road === 'Jalan Raja Uda' && hyp(n.x - 930, n.z - 90) < 1).forEach(n => { n.z -= 12; }); tie(930, 129, [[930, 90], [930, 160]]); tie(930, 361, [[930, 320], [930, 400]]); tie(962, 690, [[940, 690]]); void by;
+  let p = nodes.findIndex(n => hyp(n.x + 498, n.z - 1606) < 1); for (let x = B2A + 59; x < B2B - 20; x += 59) { const n = node(x, z2(x), { bridge: 1, road: 'Jambatan Kedua' }); link(p, n); p = n; } link(p, nodes.findIndex(n => hyp(n.x - 800, n.z - 1700) < 1)); }
 function nearestNode(x, z) { let b = 0, bd = 1e9; for (const n of nodes) { const d = hyp(n.x - x, n.z - z); if (d < bd) { bd = d; b = n.i; } } return b; }
 function route(a, b) {
   const N = nodes.length, D = new Float64Array(N).fill(1e9), prev = new Int32Array(N).fill(-1), done = new Uint8Array(N), q = [[0, a]]; D[a] = 0;
@@ -221,7 +230,7 @@ function house(x, z, c) {
 }
 function pavilionRoof(x, y, z, r, h, c) { add(B('roof'), GEO.cone4, mat(x, y + h / 2, z, r * 1.41, h, r * 1.41, 0, Math.PI / 4), c); }
 
-const ZONES = ['GMGG4F', 'R8HB3H', 'HRT2QH', 'RZ1W9J', 'AISVCY', 'RXANE7'];
+const ZONES = ['GMGG4F', 'R8HB36', 'HRT2Q5', 'RZ1W9J', 'AISVCY', 'RXANE7'];
 // map labels: name, x, z, and 1 when it only shows on the George Town map, 2 when it shows on both
 const PLACE = {
   komtar: ['Komtar', -40, -40, 1], first: ['1st Avenue', -40, 40, 1], prangin: ['Prangin Mall', 40, -40, 1], goddess: ['Goddess of Mercy Temple', 120, -122, 1], padang: ['Padang, City Hall', 120, -200, 1], gurney: ['Gurney Plaza', -120, -200, 1], fort: ['Fort Cornwallis', 200, -200, 1], blue: ['Blue Mansion', 40, -120, 1],
@@ -346,7 +355,7 @@ function buildWorld(scene) {
   flat('ground', 982 + BX, -225, 176, 530, -.03, '#a59a84'); flat('ground', 990 + BX, -190, 13, 640, .01, road); flat('ground', 962 + BX, -454, 62, 13, .012, road);
 
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { if (s < 0 && i === 2) continue; const x = 920 + BX + i * 36, z = 160 + s * 52; box('plain', x, 0, z, 28, 9, 26, pick2(['#b8c4c4', '#c99a7e', '#c9b79a'])); gable('roof', x, 9, z, 29, 4, 27, '#7f8b8f'); solid(x, z, 28, 26, 12); }
-  for (const z of [100, 240]) { for (const a of [-6, 6]) for (const b of [-5, 5]) box('plain', 1052 + BX + a, 0, z + b, 1, 32, 1, '#d8412f'); box('plain', 1058 + BX, 32, z, 44, 2, 3, '#d8412f'); }
+  for (const z of [-110, -40]) { for (const a of [-6, 6]) for (const b of [-5, 5]) box('plain', 904 + BX + a, 0, z + b, 1, 32, 1, '#d8412f'); box('plain', 896 + BX, 32, z, 44, 2, 3, '#d8412f'); }
   sign('SELAMAT DATANG KE BUTTERWORTH', 966 + BX, 11, 160, 20, 3, -Math.PI / 2, '#14623a', '#ffffff'); for (const s of [-1, 1]) box('plain', 966.3 + BX, 0, 160 + s * 10.2, .5, 12, .5, '#777');
   sign('PENANG BRIDGE', 263, 9, 160, 17, 3, -Math.PI / 2, '#14623a', '#ffffff'); for (const s of [-1, 1]) box('plain', 263.3, 0, 160 + s * 9.6, .5, 10, .5, '#777'); });
 
@@ -426,5 +435,5 @@ function setTime(hour, rain, scene, focus, t) {
 }
 
 /* ---------- paper map used by the minimap and the big map ---------- */
-const MAP = { x0: -1960, z0: -930, s: coarse ? .5 : .7, w: 3010, h: 2880 };
+const MAP = { x0: -1960, z0: -930, s: coarse ? .42 : .6, w: 3650, h: 3500 };
 const drawMap = () => islandMap(), AREA = (x, z) => areaName(x, z);

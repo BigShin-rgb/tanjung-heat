@@ -136,7 +136,7 @@ function parkPlane() { Object.assign(PLANE, { x: -868, z: 1494, y: 0, h: Math.PI
 function boardPlane() {
   if (P.car) return; if (G.mission) return toast('Finish your job first'); if (G.stars) return toast('Security will not let you through with police outside'); if (!pay(PLANE.fee)) return; G.fade = 1; PLANE.solid.y1 = -99; Object.assign(PLANE, { x: -896, y: 0, h: Math.PI / 2 }); P.trip = { fly: 'roll', v: 0, i: 0, hand: 0, bank: 0, tilt: 0, vy: 0 }; P.vx = P.vz = P.vy = 0; me.swing = 0; cam.yaw = Math.PI / 2; cam.pitch = .16; cam.idle = 9; cam.d = 30; talk([['Captain', 'Welcome aboard. One round of Penang, about two minutes.']]);
 }
-const flyFloor = (x, z) => hyp(x + 40, z + 40) < 95 ? 275 : inTown(x, z, 30) ? 105 : Math.abs(z - 690) < 45 && x > -210 && x < 850 ? 122 : x > 830 && x < 1010 && z > 30 && z < 820 ? 70 : hillH(x, z) > WATER ? Math.max(0, hillH(x, z)) + 58 : 16;
+const flyFloor = (x, z) => hyp(x + 40, z + 40) < 95 ? 275 : inTown(x, z, 30) ? 105 : Math.abs(z - 690) < 45 && x > -210 && x < 850 ? 122 : x > -60 && x < 360 && Math.abs(z - z2(x)) < 45 ? 110 : x > 830 && x < 1010 && z > 30 && z < 820 ? 70 : hillH(x, z) > WATER ? Math.max(0, hillH(x, z)) + 58 : 16;
 function flyKey() { const T = P.trip; if (T.fly !== 'air') return toast(T.fly === 'roll' ? 'Sit tight, taking off' : 'Sit tight, landing now'); T.hand ^= 1; sfx.blip(); if (T.hand) { banner('You have control', coarse ? 'Stick left and right to turn, up to climb' : 'A and D turn, W climbs, S dives', 4); } else { T.i = LEG.length - 3; talk([['Captain', 'I have control. Taking us home. ...Nice flying, by the way.']]); } }
 function flyStep(dt, ix, iy) {
   const T = P.trip, A = PLANE; let turn = 0, climb = 0; if (G.mode !== 'play') ix = iy = 0;

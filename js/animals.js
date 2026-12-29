@@ -1,6 +1,6 @@
 'use strict';
 /* Street cats and dogs: bodies sculpted from blended shapes, skinned to a skeleton, with fur shells up close.
-   They stroll the pavements, sit, nap, run from traffic, and can be petted. Nothing in the game can hurt them. */
+   They stroll the pavements, sit, nap, run from traffic, and can be petted. Nothing in the game can hurt them, but a dog that gets slapped will chase you. */
 
 /* bones: pelvis, chest, neck, head, four tail joints, two ears, then four legs of three (front left, front right, back left, back right) */
 const A_PEL = 0, A_CHE = 1, A_NEK = 2, A_HED = 3, A_TL = 4, A_EAR = 8, A_LEG = 10, A_NB = 22;
@@ -175,7 +175,8 @@ function animalBrain(a, dt, cam) {
   if (a.state === 'pet') { a.joy = Math.min(1, a.joy + dt * 1.6); a.h += wrap(P.h + Math.PI - a.h) * Math.min(1, dt * 6); a.v = 0; a.look = lerp(a.look, 0, dt * 5); }
   else {
     a.joy = lerp(a.joy, a.follow > 0 ? .55 : 0, dt * .8);
-    if (a.state === 'flee') { want = S.run; turn = 9; if (a.T < 0) { a.state = 'walk'; a.T = 5; a.to = null; } }
+    if (a.state === 'angry') { want = angryDog(a, dt, d); to = [P.x, P.z]; turn = 10; }
+    else if (a.state === 'flee') { want = S.run; turn = 9; if (a.T < 0) { a.state = 'walk'; a.T = 5; a.to = null; } }
     else if (a.follow > 0 && !P.car && d < 40) { const g = cat ? 1.5 : 1.7; if (d > g + (a.v > .2 ? 0 : 1)) { a.state = 'walk'; to = [P.x, P.z]; want = clamp((d - g) * 1.6, walk, S.run); } else { a.state = 'sit'; a.h += wrap(Math.atan2(dx, dz) - a.h) * dt * 4; } }
     else if (a.state === 'walk') { if (!to) to = a.to = ringPt(a.x, a.z); want = walk; if (hyp(to[0] - a.x, to[1] - a.z) < .5 || a.T < -14) { a.to = null; a.state = Math.random() < (cat ? .35 : .2) ? 'nap' : Math.random() < .75 ? 'sit' : 'walk'; a.T = a.state === 'nap' ? rand(14, 30) : rand(4, 11); } }
     else if (a.T < 0) { a.state = 'walk'; a.T = 0; a.to = null; }
@@ -188,7 +189,7 @@ function animalBrain(a, dt, cam) {
   a.y = lerp(a.y, Math.max(0, groundAt(a.x, a.z, 2)) + curb(a.x, a.z), Math.min(1, dt * 14));
   const cd = hyp(a.x - cam.x, a.y - cam.y, a.z - cam.z); a.g.visible = cd < 95; if (!a.g.visible) return; const nr = cd < (coarse ? 0 : 13); a.near.visible = nr; a.far.visible = !nr; a.fur.visible = cd < (coarse ? 6 : 9) && (quality < 2 || a.S.shag); if (a.wh) a.wh.visible = cd < 5; a.near.castShadow = a.far.castShadow = cd < 30; poseAnimal(a, dt);
 }
-const scareAnimals = r => { for (const a of animals) { const dx = a.x - P.x, dz = a.z - P.z, d = hyp(dx, dz); if (d < r && a.state !== 'flee') { if (a === P.pet) endPet(); a.state = 'flee'; a.follow = 0; a.T = rand(2, 3.5); a.to = [a.x + dx / (d + .1) * 20, a.z + dz / (d + .1) * 20]; } } };
+const scareAnimals = r => { for (const a of animals) { const dx = a.x - P.x, dz = a.z - P.z, d = hyp(dx, dz); if (d < r && a.state !== 'flee' && a.state !== 'angry') { if (a === P.pet) endPet(); a.state = 'flee'; a.follow = 0; a.T = rand(2, 3.5); a.to = [a.x + dx / (d + .1) * 20, a.z + dz / (d + .1) * 20]; } } };
 function stockAnimals(first) {
   for (const a of [...animals]) if (hyp(a.x - P.x, a.z - P.z) > 115 && a !== P.pet) dropAnimal(a); const max = coarse || quality > 1 ? 6 : 12; let cats = animals.filter(a => a.kind === 'cat').length;
   const add = (k, x, z) => { const have = animals.map(a => a.c), free = COATS[k].filter(c => !have.includes(c)), a = makeAnimal(k, x, z, pick(free.length ? free : COATS[k])); a.y = Math.max(0, groundAt(x, z)) + curb(x, z); if (Math.random() < .4) { a.state = 'walk'; a.sit = 0; } return a; };
@@ -199,7 +200,7 @@ function stockAnimals(first) {
 
 /* ---------- petting ---------- */
 const hearts = [], heartMat = new THREE.SpriteMaterial({ map: tex(canvas(64, 64, g => { g.fillStyle = '#ff5f7e'; g.beginPath(); g.moveTo(32, 56); g.bezierCurveTo(-6, 30, 8, 4, 32, 20); g.bezierCurveTo(56, 4, 70, 30, 32, 56); g.fill(); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(20, 22, 5, 7, .6, 0, 7); g.fill(); })), transparent: true, depthWrite: false, fog: false });
-function nearAnimal() { let b = null, bd = 2.1; for (const a of animals) { const d = hyp(a.x - P.x, a.z - P.z); if (d < bd && a.state !== 'flee' && Math.abs(a.y - P.y) < 1) { bd = d; b = a; } } return b; }
+function nearAnimal() { let b = null, bd = 2.1; for (const a of animals) { const d = hyp(a.x - P.x, a.z - P.z); if (d < bd && a.state !== 'flee' && a.state !== 'angry' && Math.abs(a.y - P.y) < 1) { bd = d; b = a; } } return b; }
 function startPet(a) { P.pet = a; P.petT = 0; P.vx = P.vz = 0; a.state = 'pet'; a.to = null; me.cat = a.kind === 'cat' || a.S.small ? 1 : 0; a.kind === 'cat' ? meow(a, 1) : bark(a); }
 function endPet() { const a = P.pet; if (!a) return; P.pet = null; if (a.state === 'pet') { a.state = 'sit'; a.T = rand(4, 8); if (P.petT > 1.5) a.follow = a.c.k ? 150 : a.kind === 'dog' ? 45 : 14; } }
 function petStep(dt, moving) {

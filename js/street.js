@@ -35,7 +35,7 @@ function table(x, z, c) { cyl('gloss', x, .7, z, .42, .035, c); cyl('plain', x, 
 function pot(x, z, s = 1) { const c = pick2(['#a4573c', '#365a7c', '#d9d2c0', '#55614c']); add(B('gloss'), GEO.taper, mat(x, .24 * s, z, .23 * s, .48 * s, .23 * s, Math.PI), c); const g = lin(pick2(['#5f7d48', '#4f6f42', '#7a9152'])); for (let i = 0; i < 7; i++) { const a = i * 2.4, e = .32 * s; card('foliage', x + Math.sin(a) * .16 * s, (.68 + (i % 3) * .14) * s, z + Math.cos(a) * .16 * s, Math.cos(a) * e, 0, -Math.sin(a) * e, Math.sin(a) * .1, e, Math.cos(a) * .1, [Math.sin(a) * .6, .8, Math.cos(a) * .6], g); } }
 function scooter(x, z, ry) { const g = carGeos('kapcai', pick2(['#a5322c', '#2c4a78', '#23272b', '#3f6b52', '#d8d4c8'])), M = mat(x, 0, z, 1, 1, 1, 0, ry); for (const k of coarse ? ['body', 'trim'] : ['body', 'trim', 'glass', 'light']) if (g[k] && g[k].attributes) add(B('gloss'), g[k], M, null); for (const q of g.wheels) coarse ? add(B('gloss'), GEO.cyl, M.clone().multiply(mat(q[0], q[1], q[2], .29, .1, .29, 0, 0, Math.PI / 2)), '#24272a') : add(B('gloss'), wheelGeo, M.clone().multiply(mat(q[0], q[1], q[2], q[4], q[3], q[3])), null); }
 
-function shopRow(x0, z, n, dir, D = 15) {                            // dir +1 faces south, -1 faces north; z is the street face
+function shopRow(x0, z, n, dir, D = 15, bare = 0) {                            // dir +1 faces south, -1 faces north; z is the street face
   const w = UW, N = n * 7 / w, zi = z - dir * 1.9, zb = z - dir * D, lo = Math.min(zi, zb), hi = Math.max(zi, zb), mz = (z + zb) / 2; let last = -1;
   for (let i = 0; i < N; i++) {
     const a = x0 + i * w, b = a + w, m = (a + b) / 2, F = face(dir, m, z); let k = Math.floor(R() * 8); if (k === last) k = (k + 3) % 8; last = k;
@@ -97,7 +97,7 @@ function shopRow(x0, z, n, dir, D = 15) {                            // dir +1 f
   }
   gableEnd = '#d6ccb8'; solid(x0 + n * 3.5, (zi + zb) / 2, n * 7, Math.abs(zi - zb), 9);
   const L = n * 7, Y = 7.6, zp = z + dir * 3.6;              // utility poles and overhead lines
-  for (const e of [0, .5, 1]) { const X = x0 + .4 + e * (L - .8); cyl('plain', X, 0, zp, .13, 8.4, '#7b6b58', 'taper'); box('plain', X, 7.5, zp, .12, .12, 1.5, '#6b5d4c'); box('plain', X, 6.9, zp, .12, .12, 1.1, '#6b5d4c'); for (const q of [-.6, -.2, .2, .6]) cyl('gloss', X, 7.62, zp + q, .05, .14, '#c9cfc9', 'cyl8'); if (e === .5) { cyl('gloss', X + .32, 5.7, zp, .24, .75, '#8c9391'); } solid(X, zp, .3, .3, 8.4); if (e < 1) for (const q of [-.6, -.2, .2, .6]) wire([X, Y + .15, zp + q], [X + (L - .8) / 2, Y + .15, zp + q], .34 + q * .1); wire([X, 6.7, zp], [X + (e < 1 ? 1.6 : -1.6), 4, z + dir * .1], .3, 4, .018); if (e < 1) wire([X, 6.5, zp], [X + (L - .8) / 2, 6.5, zp], .5, 6, .035); }
+  if (!bare) for (const e of [0, .5, 1]) { const X = x0 + .4 + e * (L - .8); cyl('plain', X, 0, zp, .13, 8.4, '#7b6b58', 'taper'); box('plain', X, 7.5, zp, .12, .12, 1.5, '#6b5d4c'); box('plain', X, 6.9, zp, .12, .12, 1.1, '#6b5d4c'); for (const q of [-.6, -.2, .2, .6]) cyl('gloss', X, 7.62, zp + q, .05, .14, '#c9cfc9', 'cyl8'); if (e === .5) { cyl('gloss', X + .32, 5.7, zp, .24, .75, '#8c9391'); } solid(X, zp, .3, .3, 8.4); if (e < 1) for (const q of [-.6, -.2, .2, .6]) wire([X, Y + .15, zp + q], [X + (L - .8) / 2, Y + .15, zp + q], .34 + q * .1); wire([X, 6.7, zp], [X + (e < 1 ? 1.6 : -1.6), 4, z + dir * .1], .3, 4, .018); if (e < 1) wire([X, 6.5, zp], [X + (L - .8) / 2, 6.5, zp], .5, 6, .035); }
 }
 
 /* ---------- taller buildings: slabs, balconies, fins, plant on the roof ---------- */
