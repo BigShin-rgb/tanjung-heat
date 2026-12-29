@@ -19,30 +19,36 @@ const lin = c => new THREE.Color(c).convertSRGBToLinear();
 /* ---------- geometry batching: everything static becomes a few big meshes ---------- */
 const newBatch = () => ({ p: [], n: [], u: [], c: [] });
 const batches = {};
-const B = k => batches[k] || (batches[k] = Object.assign(newBatch(), { q: [] }));   // q: where each shape starts and ends, for the solid-furniture pass
+/* The city is first written down as a list of shapes, which is quick and small. js/areas.js turns the shapes near the player into
+   real geometry and lets go of the ones left behind. One shape is SHAPE_N numbers:
+   kind 0, four corners: 12 for the corners, 3 colour, 4 picture corners, 3 normal (all zero: work it out)
+   kind n, a copy of SHAPES[n]: 12 for the top three rows of its matrix, 3 colour (first one -1: use the shape's own), 2 picture scale */
+const SHAPE_N = 22, SHAPES = [null], shapeId = new Map(), idOf = geo => { let i = shapeId.get(geo); if (!i) { i = SHAPES.length; SHAPES.push(geo); shapeId.set(geo, i); } return i; };
+class ShapeList {
+  constructor() { this.n = 0; this.f = new Float64Array(SHAPE_N * 64); this.g = new Uint16Array(64); }
+  next(id) { if (this.n === this.g.length) { const f = new Float64Array(this.f.length * 2), g = new Uint16Array(this.g.length * 2); f.set(this.f); g.set(this.g); this.f = f; this.g = g; } this.g[this.n] = id; return this.n++ * SHAPE_N; }
+  corners(a, b, c, d, col, u0, v0, u1, v1, nx = 0, ny = 0, nz = 0) { const o = this.next(0); this.f.set([a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2], col.r, col.g, col.b, u0, v0, u1, v1, nx, ny, nz], o); }
+  copy(geo, m, color, us, vs) { const o = this.next(idOf(geo)), e = m.elements, c = color && lin(color); this.f.set([e[0], e[4], e[8], e[12], e[1], e[5], e[9], e[13], e[2], e[6], e[10], e[14], c ? c.r : geo.attributes.color ? -1 : 1, c ? c.g : 1, c ? c.b : 1, us, vs], o); }
+  /* moves every shape from number i on: scaled by k, turned by ry, then shifted */
+  move(i, x, y, z, ry = 0, k = 1) {
+    const S = Math.sin(ry) * k, K = Math.cos(ry) * k, f = this.f; for (; i < this.n; i++) { const o = i * SHAPE_N;
+      if (this.g[i]) { for (let e = 0; e < 4; e++) { const a = f[o + e], c = f[o + 8 + e]; f[o + e] = a * K + c * S; f[o + 4 + e] *= k; f[o + 8 + e] = -a * S + c * K; } f[o + 3] += x; f[o + 7] += y; f[o + 11] += z; }
+      else { for (let e = 0; e < 12; e += 3) { const a = f[o + e], c = f[o + e + 2]; f[o + e] = x + a * K + c * S; f[o + e + 1] = f[o + e + 1] * k + y; f[o + e + 2] = z - a * S + c * K; } const a = f[o + 19], c = f[o + 21]; f[o + 19] = a * K + c * S; f[o + 21] = -a * S + c * K; } }
+  }
+}
+const B = k => batches[k] || (batches[k] = new ShapeList());
 const _v = new THREE.Vector3(), _nm = new THREE.Matrix3();
 function add(b, geo, m, color, us = 1, vs = 1) {
+  if (b.corners) { b.copy(geo, m, color, us, vs); return; }
   const g = geo.index ? (geo._flat || (geo._flat = geo.toNonIndexed())) : geo;
   const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, C = color ? null : g.attributes.color, c = lin(color || '#fff');
-  _nm.getNormalMatrix(m); if (b.q) b.q.push(b.p.length, b.p.length + P.count * 3);
+  _nm.getNormalMatrix(m);
   for (let i = 0; i < P.count; i++) {
     _v.fromBufferAttribute(P, i).applyMatrix4(m); b.p.push(_v.x, _v.y, _v.z);
     _v.fromBufferAttribute(N, i).applyMatrix3(_nm).normalize(); b.n.push(_v.x, _v.y, _v.z);
     b.u.push(U ? U.getX(i) * us : 0, U ? U.getY(i) * vs : 0); C ? b.c.push(C.getX(i), C.getY(i), C.getZ(i)) : b.c.push(c.r, c.g, c.b);
   }
 }
-function cells(b, size) {                                    // splits a batch into city blocks, so blocks out of view are skipped
-  const M = new Map(); cellsPart(M, b, size, 0, b.p.length); return [...M.values()];
-}
-function cellsPart(M, b, size, from, to) {
-  const P = b.p; for (let i = from; i < to; i += 9) { const k = Math.floor((P[i] + P[i + 3] + P[i + 6]) / 3 / size) + ',' + Math.floor((P[i + 2] + P[i + 5] + P[i + 8]) / 3 / size); let q = M.get(k); if (!q) M.set(k, q = newBatch()); for (let e = 0; e < 9; e++) { q.p.push(P[i + e]); q.n.push(b.n[i + e]); q.c.push(b.c[i + e]); } for (let e = 0, j = i / 3 * 2; e < 6; e++) q.u.push(b.u[j + e]); }
-}
-function sizePart(out, b, from, to) {                          // [large or high triangles, small ones near the ground]
-  const P = b.p, E = 1.3 * 1.3, e2 = (i, j) => (P[i] - P[j]) ** 2 + (P[i + 1] - P[j + 1]) ** 2 + (P[i + 2] - P[j + 2]) ** 2;
-  for (let i = from; i < to; i += 9) { const q = out[P[i + 1] < 6 && P[i + 4] < 6 && P[i + 7] < 6 && e2(i, i + 3) < E && e2(i + 3, i + 6) < E && e2(i, i + 6) < E ? 1 : 0]; for (let e = 0; e < 9; e++) { q.p.push(P[i + e]); q.n.push(b.n[i + e]); q.c.push(b.c[i + e]); } for (let e = 0, j = i / 3 * 2; e < 6; e++) q.u.push(b.u[j + e]); }
-}
-const inParts = (b, f) => { for (let i = 0; i < b.p.length; i += 360000) later(() => f(i, Math.min(b.p.length, i + 360000))); };   // a long list, 40,000 triangles at a time
-const cellSteps = (b, size, f) => { const M = new Map(); inParts(b, (i, j) => cellsPart(M, b, size, i, j)); later(() => { for (const part of M.values()) later(() => f(part)); M.clear(); }); };
 const blocks = [], wide = [];
 function toGeo(b) {
   const g = new THREE.BufferGeometry();
@@ -75,10 +81,7 @@ const box = (k, x, y, z, w, h, d, c, ry = 0) => add(B(k), GEO.box, mat(x, y + h 
 const cyl = (k, x, y, z, r, h, c, g = 'cyl') => add(B(k), GEO[g], mat(x, y + h / 2, z, r, h, r), c);
 const ball = (k, x, y, z, r, c, sy = 1) => add(B(k), GEO.sph, mat(x, y, z, r, r * sy, r), c);
 function quad(k, a, b, c, d, uv = [0, 0, 1, 1], col = '#fff') {
-  const q = B(k), C = lin(col), n = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
-    .cross(new THREE.Vector3(d[0] - a[0], d[1] - a[1], d[2] - a[2])).normalize();
-  const U = [[uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]]], P = [a, b, c, d];
-  for (const i of [0, 1, 2, 0, 2, 3]) { q.p.push(...P[i]); q.n.push(n.x, n.y, n.z); q.u.push(...U[i]); q.c.push(C.r, C.g, C.b); }
+  B(k).corners(a, b, c, d, lin(col), uv[0], uv[1], uv[2], uv[3]);
 }
 const flat = (k, x, z, w, d, y, c) => quad(k, [x - w / 2, y, z + d / 2], [x + w / 2, y, z + d / 2], [x + w / 2, y, z - d / 2], [x - w / 2, y, z - d / 2], undefined, c);
 function sides(k, x, y, z, w, h, d, c, us, vs) {
@@ -203,8 +206,8 @@ const muralSpots = [];
 /* ---------- street furniture and plants ---------- */
 /* builds something at the origin, then moves and turns everything it made: shapes, signs, lamps and solid walls */
 function placed(x, z, ry, f, y = 0) {
-  const at = {}, s0 = signs.length, l0 = lamps.length, was = OFF, S = Math.sin(ry), K = Math.cos(ry); for (const k in batches) at[k] = batches[k].p.length; OFF = { x, z, ry, y }; f(); OFF = was;
-  for (const k in batches) { const { p, n } = batches[k]; for (let i = at[k] || 0; i < p.length; i += 3) { const a = p[i], c = p[i + 2], d = n[i], e = n[i + 2]; p[i] = x + a * K + c * S; p[i + 1] += y; p[i + 2] = z - a * S + c * K; n[i] = d * K + e * S; n[i + 2] = -d * S + e * K; } }
+  const at = {}, s0 = signs.length, l0 = lamps.length, was = OFF, S = Math.sin(ry), K = Math.cos(ry); for (const k in batches) at[k] = batches[k].n; OFF = { x, z, ry, y }; f(); OFF = was;
+  for (const k in batches) batches[k].move(at[k] || 0, x, y, z, ry);
   for (let i = s0; i < signs.length; i++) { const q = signs[i].position, a = q.x, c = q.z; q.set(x + a * K + c * S, q.y + y, z - a * S + c * K); signs[i].rotation.y += ry; }
   for (let i = l0; i < lamps.length; i++) { const q = lamps[i], a = q[0], c = q[2]; q[0] = x + a * K + c * S; q[2] = z - a * S + c * K; q[1] += y; q[3] += y; }
 }
@@ -390,10 +393,7 @@ function dressWorld(scene) {
   T('plain', {}, WALLS); T('ground', {}, FLOOR, .95, .35); cityMats.foliage = leafMat(tex(leafTex())); cityMats.frond = leafMat(tex(frondTex())); T('road2', { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); T('leaf', { side: THREE.DoubleSide }); T('names', { map: tex(drawNames()), side: THREE.DoubleSide });
   T('roof', { side: THREE.DoubleSide, ...bump({ map: tex(canvas(256, 256, g => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { const v = 205 + (i * 37 + j * 53) % 45, q = g.createLinearGradient(i * 32, 0, i * 32 + 32, 0); q.addColorStop(0, `rgb(${v * .62},${v * .62},${v * .62})`); q.addColorStop(.45, `rgb(${v},${v},${v})`); q.addColorStop(1, `rgb(${v * .7},${v * .7},${v * .7})`); g.fillStyle = q; g.fillRect(i * 32, j * 32, 32, 32); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(i * 32, j * 32, 32, 3); } }), 1) }, .045) });
   cityMats.glow = new THREE.MeshBasicMaterial({ vertexColors: true }); cityMats.lantern = new THREE.MeshBasicMaterial({ vertexColors: true });
-  for (const k of ['plain', 'gloss']) {                        // small street-level parts are drawn only near the camera
-    const out = [newBatch(), newBatch()], all = batches[k]; inParts(all, (i, j) => sizePart(out, all, i, j)); later(() => { batches[k] = out[0]; cellSteps(out[1], 40, part => { const m = new THREE.Mesh(packGeo(part, cityMats[k]), cityMats[k]); m.geometry.computeBoundingSphere(); m.userData.far = coarse ? 55 : 105; m.userData.shade = !coarse; m.receiveShadow = true; m.castShadow = false; m.matrixAutoUpdate = false; blocks.push(m); scene.add(m); }); });
-  }
-  later(() => { for (const k in batches) { cellSteps(batches[k], ['plain', 'gloss', 'foliage', 'frond', 'lantern', 'glow'].includes(k) ? 110 : 250, part => { const m = new THREE.Mesh(packGeo(part, cityMats[k]), cityMats[k]); m.geometry.computeBoundingSphere(); m.matrixAutoUpdate = false; wide.push(m); m.castShadow = !['ground', 'tile', 'wire', 'mural', 'lantern'].includes(k); m.receiveShadow = k !== 'glow'; if (k === 'foliage' || k === 'frond') m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: cityMats[k].map, alphaTest: .45, side: THREE.DoubleSide }); if (coarse && k === 'gloss') m.castShadow = false; scene.add(m); }); later(() => { delete batches[k]; }); } });
+  divideWorld(scene);
   later(() => plantForest(scene));
   later(() => lightWorld(scene));
 }

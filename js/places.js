@@ -96,7 +96,7 @@ function roadside() {                                         // homes, flats an
 const site = (x, z, w, d, c) => { box('ground', x, -.1, z, w, .26, d, c); KERBS.push([x, z, w / 2, d / 2]); };
 
 /* ---------- forest and beach palms, drawn as repeated copies ---------- */
-function capture(f) { const keep = { ...batches }; for (const k in batches) delete batches[k]; const was = OFF; OFF = { x: 1e5, z: 1e5, ry: 0, y: 0 }; const s0 = signs.length, l0 = lamps.length; f(); signs.length = s0; lamps.length = l0; OFF = was; const o = {}; for (const k in batches) { o[k] = packGeo(batches[k], cityMats[k]); delete batches[k]; } Object.assign(batches, keep); return o; }
+function capture(f) { const keep = { ...batches }; for (const k in batches) delete batches[k]; const was = OFF; OFF = { x: 1e5, z: 1e5, ry: 0, y: 0 }; const s0 = signs.length, l0 = lamps.length; f(); signs.length = s0; lamps.length = l0; OFF = was; const o = {}; for (const k in batches) { o[k] = packGeo(rawShapes(batches[k]), cityMats[k]); delete batches[k]; } Object.assign(batches, keep); return o; }
 function plantForest(scene) {
   seeded(3313, () => {
     const kinds = [0, 1, 2].map(() => capture(() => tree(0, 0, 0, 3.4, false))).concat([0, 1].map(() => capture(() => palm(0, 0, 0, 8.6))), [0, 1, 2].map(() => capture(() => shopRow(-14, 6.5, 4, 1))), [0, 1, 2, 3].map(i => capture(() => flatDesign(i)))), CH = new Map(), put = (k, x, z, y, s) => { const id = k + ',' + Math.floor(x / 360) + ',' + Math.floor(z / 360); if (!CH.has(id)) CH.set(id, []); CH.get(id).push([x, y, z, s, rr(0, 6.28)]); solid(x, z, .6, .6, y + 6, y - 1); };

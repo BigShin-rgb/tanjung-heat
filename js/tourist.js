@@ -243,8 +243,8 @@ function buildTourist(scene) {
 /* Hin Bus Depot takes the place of the houses beside Komtar. The houses still run, unseen, so the random city after them stays the same. */
 { const R0 = BUILD.R; BUILD.R = (x, z) => {
   if (x !== HINBUS[0] || z !== HINBUS[1]) return R0(x, z);
-  const at = {}, s0 = signs.length, l0 = lamps.length, sv = solid; for (const k in batches) at[k] = batches[k].p.length; solid = () => { }; try { R0(x, z); } finally { solid = sv; }
-  for (const k in batches) { const b = batches[k], n = at[k] || 0; b.p.length = n; b.n.length = n; b.c.length = n; b.u.length = n / 3 * 2; while (b.q && b.q.length && b.q[b.q.length - 1] > n) b.q.length -= 2; } signs.length = s0; lamps.length = l0;
+  const at = {}, s0 = signs.length, l0 = lamps.length, sv = solid; for (const k in batches) at[k] = batches[k].n; solid = () => { }; try { R0(x, z); } finally { solid = sv; }
+  for (const k in batches) batches[k].n = at[k] || 0; signs.length = s0; lamps.length = l0;
   seeded(7731, () => hinBus(x, z));
 }; }
 function hinBus(x, z) {

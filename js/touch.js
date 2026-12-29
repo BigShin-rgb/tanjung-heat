@@ -7,10 +7,9 @@ const SEATLIST = [], SOLIDLOG = { n: 0, parts: 0, ms: 0 };
 const onRoad = (x, z) => { if (x > -248 && x < 248 && Math.abs(z) < 248) return Math.abs(((x + 280) % 80) - 40) < 6.6 || Math.abs(((z + 280) % 80) - 40) < 6.6; for (const q of RS) if (Math.abs(q.x - x) < 14 && Math.abs(q.z - z) < 14 && hyp(q.x - x, q.z - z) < q.r.w - .3) return true; return false; };
 function touchables() {
   const t0 = performance.now(), found = [], tables = [], stools = [], benches = [];
-  for (const k of ['plain', 'gloss', 'glass', 'glow', 'lantern']) {
-    const b = batches[k]; if (!b || !b.q) continue; const P = b.p, Q = b.q;
-    for (let e = 0; e + 1 < Q.length; e += 2) {
-      const s = Q[e], f = Q[e + 1]; if (f > P.length) continue; let y0 = 1e9, y1 = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const hill = P[s] < -260 || P[s] > 700; if (!hill && P[s + 1] > 9) continue;
+  for (const k of ['plain', 'gloss', 'glass', 'glow', 'lantern']) for (let from = 0, b = batches[k]; b && from < b.n; from += 8000) later(() => {
+    for (let e = from; e < Math.min(b.n, from + 8000); e++) {
+      if (!b.g[e]) continue; const lo = shapeBox(b.f, b.g, e); if ((lo[0] >= -260 && lo[1] <= 700 && lo[2] > 9) || lo[3] < WATER) continue; const P = shapePoints(b, e), s = 0, f = P.length; let y0 = 1e9, y1 = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; const hill = P[s] < -260 || P[s] > 700; if (!hill && P[s + 1] > 9) continue;
       for (let i = s; i < f; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; if (y < y0) y0 = y; if (y > y1) y1 = y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
       if (Math.max(x1 - x0, z1 - z0) > 14) continue; const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; if (cx > -925 && cx < -850 && cz > -250 && cz < -100) continue;   // the canopy walk has its own rails
       if (cx > -218 && cx < -136 && cz < -556 && Math.abs((cx + 216) * 63 - (cz + 623) * 78) < 270) continue;   // the path on top of the Straits Quay breakwater
@@ -28,8 +27,8 @@ function touchables() {
       if (w * d < .02 && top < 1.3) continue; if (big < .07) continue; if (top < .62 && small > 2.2) continue;   // a floor, not furniture
       if (small > 7) continue; found.push(it);
     }
-    delete b.q;
-  }
+  });
+  later(() => {
   found.sort((p, q) => q.w * q.d - p.w * p.d); SOLIDLOG.parts = found.length;
   for (const o of found) {
     const y = clamp(o.g + .55, o.y0 + .01, o.y1 - .01); if (inSolid(o.x, y, o.z) || onRoad(o.x, o.z)) continue; const was = OFF; if (o.a) { OFF = { x: o.x, z: o.z, ry: o.a, y: 0 }; solid(0, 0, o.w, o.d, o.y1, Math.min(o.y0, o.g) - .5).auto = 1; } else { OFF = null; solid(o.x, o.z, o.w, o.d, o.y1, Math.min(o.y0, o.g) - .5).auto = 1; } OFF = was; SOLIDLOG.n++;
@@ -45,6 +44,7 @@ function touchables() {
     const n = Math.max(1, Math.floor(s.big / .72)); for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * s.big / n; put(s.x + ux * o, s.z + uz * o, h, s); }
   }
   SOLIDLOG.ms = Math.round(performance.now() - t0);
+  });
 }
 { const ex = penangExtras; penangExtras = scene => { ex(scene); later(touchables); }; }
 

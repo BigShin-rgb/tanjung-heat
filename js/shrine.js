@@ -32,7 +32,7 @@ function shrineRoof(y0, y1, rx, ex, ez, lift) {
 /* Real roadside shrines are small: one sold in Malaysia is 27 by 27 inches, about 69 cm (sintok.com.my). The model below is drawn large and then shrunk,
    so the housing ends up 78 cm wide and the whole shrine, plinth included, about 1.5 m tall: chest to eye height. */
 const SMALL = .52, PAVK = .78;
-function shrunk(k, dz, f) { const at = {}, was = OFF; for (const q in batches) at[q] = batches[q].p.length; OFF = { ...OFF, k, kz: dz }; f(); OFF = was; for (const q in batches) { const p = batches[q].p; for (let i = at[q] || 0; i < p.length; i += 3) { p[i] *= k; p[i + 1] *= k; p[i + 2] = p[i + 2] * k + dz; } } }
+function shrunk(k, dz, f) { const at = {}, was = OFF; for (const q in batches) at[q] = batches[q].n; OFF = { ...OFF, k, kz: dz }; f(); OFF = was; for (const q in batches) batches[q].move(at[q] || 0, 0, 0, dz, 0, k); }
 /* the shrine itself, facing +z, drawn about 2.9 m to the ridge */
 function shrineBody(z0) {
   const yel = '#d9a032', deep = '#b57f22', gold = '#e6bd55', red = '#b3201a', w = '#ddd9cd', y = .95, box_ = (k, x, a, z, W, H, D, c) => box(k, x, a, z0 + z, W, H, D, c);
@@ -52,7 +52,7 @@ function shrineBody(z0) {
   { const A = [-.45, b - .02, z0 + .62]; for (const s of [-.11, .11]) beam(B('gloss'), [A[0] + s, A[1] + .06, A[2] - .06], [A[0] + s - .08, .52, z0 + 1.12], .035, .045, red); for (let i = 0; i < 6; i++) { const t = (i + .5) / 6; box('gloss', A[0] - .08 * t, lerp(A[1] + .06, .52, t), lerp(A[2] - .06, z0 + 1.12, t), .24, .03, .07, '#c8382f'); } }   // the little red ladder
   box_('gloss', -.82, y, .5, .2, .05, .1, '#e9b832'); solid(0, z0, 2.1, 1.7, 3.2); return b;
 }
-function shrineRoofAt(z0, f) { if (!z0) return f(); const at = {}; for (const k in batches) at[k] = batches[k].p.length; f(); for (const k in batches) { const p = batches[k].p; for (let i = (at[k] || 0) + 2; i < p.length; i += 3) p[i] += z0; } }
+function shrineRoofAt(z0, f) { if (!z0) return f(); const at = {}; for (const k in batches) at[k] = batches[k].n; f(); for (const k in batches) batches[k].move(at[k] || 0, 0, 0, z0); }
 function hexPavilion() {
   const r = 2.75, red = '#a5281f', gold = '#d9a62e', V = i => [Math.sin(i * Math.PI / 3 + Math.PI / 6), Math.cos(i * Math.PI / 3 + Math.PI / 6)], up = 3.75;
   add(B('plain'), new THREE.CylinderGeometry(1, 1, 1, 6), mat(0, .04, 0, r + .5, .1, r + .5, 0, Math.PI / 6), '#c9bfae');

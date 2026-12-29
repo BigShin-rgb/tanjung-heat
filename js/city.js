@@ -60,8 +60,7 @@ function towerTex(kind, glow) {
 }
 /* ---------- plants ---------- */
 function card(k, cx, cy, cz, ux, uy, uz, vx, vy, vz, n, c) {     // a textured leaf card with a chosen normal
-  const q = B(k), P = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-  for (const i of [0, 1, 2, 0, 2, 3]) { const [a, b] = P[i]; q.p.push(cx + ux * a + vx * b, cy + uy * a + vy * b, cz + uz * a + vz * b); q.n.push(...n); q.u.push(a / 2 + .5, b / 2 + .5); q.c.push(c.r, c.g, c.b); }
+  const p = (a, b) => [cx + ux * a + vx * b, cy + uy * a + vy * b, cz + uz * a + vz * b]; B(k).corners(p(-1, -1), p(1, -1), p(1, 1), p(-1, 1), c, 0, 0, 1, 1, n[0], n[1], n[2]);
 }
 function tree(x, z, y = 0, s = rr(2.4, 3.6), block = true) {
   const far = x < -250 || OFF, N = far ? 9 : 26, tall = s * (far ? 1.2 : 1.35), base = lin(pick2(['#6d8a4c', '#61804a', '#7b9656', '#587548'])), c = new THREE.Color();
@@ -79,7 +78,7 @@ function palm(x, z, y = 0, h = rr(7, 10.5)) {
   for (let i = 0; i < 4; i++) beam(B('plain'), P(i / 4), P((i + 1.04) / 4), .34 - i * .035, .34 - i * .035, i % 2 ? '#8b7c67' : '#94846d');
   for (let i = 0; i < 15; i++) {
     const b = i * 2.4 + a, up = lerp(.95, -.35, i / 14), L = rr(2.9, 3.6), dx = Math.cos(b), dz = Math.sin(b), c = lin(pick2(['#7d9a52', '#6c8b49', '#88a45c'])).multiplyScalar(lerp(1.15, .75, i / 14)), F = t => { const r = L * t * (1 - .12 * t); return [top[0] + dx * r, top[1] + up * L * t * .75 - L * .52 * t * t, top[2] + dz * r]; }, q = B('frond'), W = .62;
-    for (let j = 0; j < 4; j++) { const p0 = F(j / 4), p1 = F((j + 1) / 4), V = [[p0, -1, j / 4], [p0, 1, j / 4], [p1, 1, (j + 1) / 4], [p1, -1, (j + 1) / 4]]; for (const m of [0, 1, 2, 0, 2, 3]) { const [p, e, t] = V[m]; q.p.push(p[0] - dz * e * W, p[1] - .16, p[2] + dx * e * W); q.n.push(dx * .3, .95, dz * .3); q.u.push(e / 2 + .5, t); q.c.push(c.r, c.g, c.b); } }
+    for (let j = 0; j < 4; j++) { const p0 = F(j / 4), p1 = F((j + 1) / 4), V = (p, e) => [p[0] - dz * e * W, p[1] - .16, p[2] + dx * e * W]; q.corners(V(p0, -1), V(p0, 1), V(p1, 1), V(p1, -1), c, 0, j / 4, 1, (j + 1) / 4, dx * .3, .95, dz * .3); }
   }
   for (let i = 0; i < 5; i++) ball('plain', top[0] + Math.cos(i * 1.3) * .28, top[1] - .28, top[2] + Math.sin(i * 1.3) * .28, .15, i % 2 ? '#8a9a52' : '#a58a4c');
   solid(x, z, .45, .45, y + h, y);
