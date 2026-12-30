@@ -112,7 +112,7 @@ function streamAreas(budget) {
 /* start-up: everything within r metres, in small steps */
 async function firstAreas(x, z, r, say) {
   stream.hold = 1; const list = []; for (const a of AREAS.values()) { const d = areaGap(a, x, z); for (const l of ['big', 'small']) if (d < Math.min(r, reach(l))) list.push([a, l]); }
-  let t = performance.now(), n = 0; for (const [a, l] of list) { for (const _ of makeLayer(a, l)) { void _; if (performance.now() - t > 24) { say(n / list.length); await breathe(); t = performance.now(); } } n++; }
+  let t = performance.now(), n = 0; for (const [a, l] of list) { for (const _ of makeLayer(a, l)) { void _; if (performance.now() - t > 90) { say(n / list.length); await breathe(); t = performance.now(); } } n++; }
   const have = new Set(blocks.concat(wide).map(m => m.material)); for (const k in cityMats) if (!have.has(cityMats[k]) && cityMats[k].isMaterial) { const p = new Pile(!!cityMats[k].map); p.room(3, 3); p.v = p.i = 3; p.b = [0, 0, -50, -50, 0, 0]; p.P.fill(-50, 0, 9); const m = cityMesh(k, p.geometry(), false); wide.splice(wide.indexOf(m), 1); }   // one speck of every surface not seen yet, so its paint is ready before it is
   stream.x = x; stream.z = z; stream.hold = 0;
 }

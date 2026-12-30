@@ -344,7 +344,7 @@ const later = f => { (inner || STEPS).push(f); stepsAll++; };
 const steps = (n, list) => { let own = n; for (const f of list) later(() => { const s = seed; seed = own; f(); own = seed; seed = s; }); };
 const airway = new MessageChannel(), waiting = []; airway.port1.onmessage = () => waiting.shift()(); const breathe = () => new Promise(r => { waiting.push(r); airway.port2.postMessage(0); });   // lets the browser react and redraw; unlike a timer it is not slowed down in a background tab
 async function runSteps(say) {
-  let t = performance.now(); while (STEPS.length) { const f = STEPS.shift(), a = performance.now(); inner = []; f(); STEPS = inner.concat(STEPS); inner = null; stepsRun++; const b = performance.now(); if (b - a > 90) stepLog.push([Math.round(b - a), String(f).slice(0, 90)]); if (b - t > 24) { say && say(stepsRun / stepsAll); await breathe(); t = performance.now(); } }
+  let t = performance.now(); while (STEPS.length) { const f = STEPS.shift(), a = performance.now(); inner = []; f(); STEPS = inner.concat(STEPS); inner = null; stepsRun++; const b = performance.now(); if (b - a > 90) stepLog.push([Math.round(b - a), String(f).slice(0, 90)]); if (b - t > 90) { say && say(stepsRun / stepsAll); await breathe(); t = performance.now(); } }
 }
 function buildWorld(scene) {
   const road = '#4a4b4c', line = '#d9d5c8', yellow = '#c9a548';

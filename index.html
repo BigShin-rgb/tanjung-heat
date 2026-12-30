@@ -108,6 +108,10 @@ dt{font-weight:700;color:var(--gold)}dd{margin:0}
 @media(max-height:480px){.touch #say{left:calc(max(18px,env(safe-area-inset-left)) + 118px);transform:none;width:calc(100vw - 476px)}.touch #road{max-width:170px}}
 @media(max-height:480px){#title{justify-content:flex-start;padding-top:16px;padding-bottom:12px;gap:8px}#title h1{font-size:min(30px,4vw)}#title p{font-size:16px;line-height:1.25}#ready{gap:8px}.leads{margin-top:0}.leads button{padding:6px 12px;font-size:16px}.leads b{font-size:19px}.go{padding:8px 20px}}
 @media(prefers-reduced-motion:reduce){#banner,#toast,#say,#vname{transition:none}}
+#skip{pointer-events:auto;background:rgba(11,31,33,.72);color:var(--paper);font-weight:600;font-size:16px;margin-top:6px;padding:4px 12px;min-height:32px;border-radius:6px;text-shadow:none}
+.touch #skip{min-height:44px;white-space:nowrap;width:max-content}
+@media(max-width:719px) and (min-height:481px){body.touch #hud:has(#banner.on) :is(#obj,#skip){visibility:hidden}}
+@media(max-height:480px){.touch #skip{position:fixed;left:calc(max(16px,env(safe-area-inset-left)) + 142px);top:104px;margin:0}}
 </style>
 </head>
 <body>
@@ -139,7 +143,7 @@ dt{font-weight:700;color:var(--gold)}dd{margin:0}
 <div id="hud" hidden>
   <div id="red"></div><div id="dot"></div>
   <div id="top"><div id="money">RM 50</div><div id="stars" role="img" aria-label="Wanted level"></div><div id="clock"></div><div id="boost" hidden></div></div>
-  <div id="corner"><canvas id="mini" width="220" height="180" aria-label="Minimap"></canvas><div id="health" title="Health"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S2.5 14.6 2.5 8.4A5.2 5.2 0 0 1 12 5.6a5.2 5.2 0 0 1 9.5 2.8C21.500 14.600 12 21 12 21z"/></svg><div class="bar"><i id="hp"></i></div><span id="hpN">100</span><span id="hpUp"></span></div><div id="area"></div><div id="road"></div><div id="obj" hidden><div id="objT"></div><div id="objH"></div></div></div>
+  <div id="corner"><canvas id="mini" width="220" height="180" aria-label="Minimap"></canvas><div id="health" title="Health"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21S2.5 14.6 2.5 8.4A5.2 5.2 0 0 1 12 5.6a5.2 5.2 0 0 1 9.5 2.8C21.500 14.600 12 21 12 21z"/></svg><div class="bar"><i id="hp"></i></div><span id="hpN">100</span><span id="hpUp"></span></div><div id="area"></div><div id="road"></div><div id="obj" hidden><div id="objT"></div><div id="objH"></div></div><button id="skip" hidden></button></div>
   <div id="vname"></div>
   <div id="speedo" hidden><div><span id="kmh">0</span> km/h</div><div class="bar"><i id="carhp"></i></div><div id="gas" title="Petrol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h9v18H4zM6 5v5h5V5zM14 8l3 3v7a1.5 1.5 0 0 0 3 0V9l-3-3-1 1 2 2v9h-1v-6l-3-3z"/></svg><div class="bar"><i id="fuel"></i></div></div></div>
   <div id="banner"><div id="bannerA"></div><div id="bannerB"></div></div>
@@ -200,5 +204,6 @@ document.getElementById('inapp').hidden = !/Instagram|TikTok|musical_ly|Bytedanc
 <script src="js/touch.js"></script>
 <script src="js/music.js"></script>
 <script src="js/game.js"></script>
+<script src="js/first.js"></script>
 </body>
 </html>
