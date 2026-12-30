@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tanjung Heat</title>
-<meta name="description" content="Tanjung Heat is a 3D open-world driving and crime-caper game set in a small, stylised Penang, Malaysia. Walk, drive cars and kapcai bikes, take six story jobs, dodge the police, race over the Penang Bridge and find golden durians. Sunset skies, shophouses, Komtar and Penang Hill. A GTA-style sandbox that runs in the browser.">
+<title>Cuti-Cuti Penang</title>
+<meta name="description" content="Cuti-Cuti Penang is a free 3D open-world game set in a small Penang, Malaysia. Walk, ride and drive around a small 3D Penang, free in your browser. Eat hawker food, take odd jobs, photograph the monkeys and stay ahead of the police.">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Cuti-Cuti Penang"><meta property="og:title" content="Cuti-Cuti Penang"><meta property="og:description" content="Walk, ride and drive around a small 3D Penang, free in your browser. Eat hawker food, take odd jobs, photograph the monkeys and stay ahead of the police.">
+<meta property="og:url" content="https://bigshin-rgb.github.io/tanjung-heat/"><meta property="og:image" content="https://bigshin-rgb.github.io/tanjung-heat/preview.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Bungee&display=swap">
 <style>
@@ -19,6 +21,7 @@ h1,h2{font-family:Bungee,Impact,sans-serif;font-weight:400;line-height:1;margin:
 #title{position:fixed;inset:0 auto 0 0;width:min(46%,520px);background:var(--teal);padding:32px 52px 24px max(32px,env(safe-area-inset-left));display:flex;flex-direction:column;justify-content:center;gap:16px;overflow-y:auto}
 #title::after{content:"";position:absolute;inset:0 0 0 auto;width:26px;background:var(--tile) 0 0/26px 26px}
 #title h1{font-size:clamp(38px,5.4vw,64px)}
+#title h1 span{white-space:nowrap}
 #title p{margin:0;max-width:36ch}
 .leads{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
 .leads button{background:#14514f;padding:10px 14px;text-align:left;border-radius:6px;line-height:1.2}
@@ -97,12 +100,13 @@ dt{font-weight:700;color:var(--gold)}dd{margin:0}
 @media(max-width:719px){
  #title{inset:auto 0 0;width:100%;max-height:74%;padding:36px 18px max(16px,env(safe-area-inset-bottom));justify-content:flex-start;gap:10px}
  #title::after{inset:0 0 auto;width:100%;height:22px;background-size:22px 22px}
- #title h1{font-size:36px}#ready{gap:10px}dl{font-size:16px}
+ #title h1{font-size:min(36px,7.4vw)}#ready{gap:10px}dl{font-size:16px}
 }
 @media(max-height:480px){.touch #game{top:14px;width:min(340px,36vw);font-size:17px;padding:8px 12px 10px}.touch #obj{position:fixed;margin:0;top:14px;left:calc(max(16px,env(safe-area-inset-left)) + 142px);max-width:32vw;padding:6px 11px}.touch #objT{font-size:17px}.touch #objH{font-size:15px}.touch #toast{top:150px;max-width:44vw}.touch #stick{width:108px;height:108px}#nub{inset:30px}.touch #speedo{right:190px;bottom:20px}.touch #vname{right:190px;bottom:90px}.touch #say{bottom:16px;width:44vw;min-width:0}.touch #tools{top:98px;grid-auto-flow:column}.touch #tip{top:54%}}
 @media(max-width:719px) and (min-height:481px) and (max-height:640px){.touch #tools{grid-auto-flow:column;gap:6px}.touch #tools button{padding:0 9px}.touch #speedo{top:152px}.touch #road,.touch #area{max-width:190px}.touch #vname{top:226px}.touch #ask,.touch #game{top:160px}.touch #obj{max-width:62vw;padding:7px 11px}.touch #objT{font-size:17px}.touch #objH{font-size:15px}.touch #toast{bottom:286px}}
 @media(max-width:380px) and (min-height:481px) and (max-height:640px){.touch #corner,.touch #mini{width:112px}.touch #mini{height:92px}.touch #tools button{padding:0 7px;font-size:16px}}
 @media(max-height:480px){.touch #say{left:calc(max(18px,env(safe-area-inset-left)) + 118px);transform:none;width:calc(100vw - 476px)}.touch #road{max-width:170px}}
+@media(max-height:480px){#title{justify-content:flex-start;padding-top:16px;padding-bottom:12px;gap:8px}#title h1{font-size:min(30px,4vw)}#title p{font-size:16px;line-height:1.25}#ready{gap:8px}.leads{margin-top:0}.leads button{padding:6px 12px;font-size:16px}.leads b{font-size:19px}.go{padding:8px 20px}}
 @media(prefers-reduced-motion:reduce){#banner,#toast,#say,#vname{transition:none}}
 </style>
 </head>
@@ -110,7 +114,7 @@ dt{font-weight:700;color:var(--gold)}dd{margin:0}
 <canvas id="view" aria-label="Game view"></canvas>
 
 <section id="title">
-  <h1>Tanjung Heat</h1>
+  <h1><span>Cuti-Cuti</span> <span>Penang</span></h1>
   <p>A small open world on Penang island. Take the jobs, take the cars, and don’t let the police catch you.</p>
   <p id="load" role="status">Building George Town…</p>
   <div id="ready" hidden>
