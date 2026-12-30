@@ -235,7 +235,7 @@ function draw(dt) {
 
 /* ---------- input ---------- */
 const act = { use: useKey, hit: attack, map: () => showMap(G.mode !== 'map'), radio: () => { if (P.car) { sfx.station = (sfx.station + 1) % STATIONS.length; radioName(); } }, pause: () => pause(G.mode === 'play') };
-function pause(on) { if (on ? G.mode !== 'play' : G.mode !== 'pause') return; G.mode = on ? 'pause' : 'play'; $('pauseS').hidden = !on; if (on) { foodList(); put('fps', `Running at ${Math.round(G.fps || 60)} frames a second, picture level ${5 - quality} of 5`); document.exitPointerLock && document.exitPointerLock(); if (sfx.on) sfx.out.gain.value = 0; $('resume').focus(); } else if (sfx.on) sfx.out.gain.value = sfx.vol; }
+function pause(on) { if (on ? G.mode !== 'play' : G.mode !== 'pause') return; G.mode = on ? 'pause' : 'play'; $('pauseS').hidden = !on; if (on) { foodList(); put('fps', `Running at ${Math.round(G.fps || 60)} frames a second, picture level ${5 - quality} of 5${PACE.beat > .028 ? '. Your device is limiting games to about 30. Low Power Mode does this' : ''}`); document.exitPointerLock && document.exitPointerLock(); if (sfx.on) sfx.out.gain.value = 0; $('resume').focus(); } else if (sfx.on) sfx.out.gain.value = sfx.vol; }
 const look = (dx, dy) => { cam.yaw -= dx; cam.pitch += dy; cam.idle = 0; };
 function lock() { const c = $('view'); try { const p = c.requestPointerLock && c.requestPointerLock(); p && p.catch && p.catch(() => { }); } catch (e) { } }
 function bind() {
@@ -260,6 +260,21 @@ function spawnFirst() { const c = makeCar('hatch', 246.1, -1, 0, 'parked', '#e44
 G.gfx = 'auto'; G.far = 1; let fullPx = 1, tooMuch = -1, easy = 0, signT = 0;
 function gear(q) {
   quality = q; R3.setPixelRatio(Math.min(fullPx, (coarse ? [fullPx, 1.25, 1.05, .9, .7] : [fullPx, 1, .8, .66, .5])[q])); if (FX.can) FX.on = q < 2; const m = q > 1 || coarse ? 1024 : 4096; if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } const dark = q > (coarse ? 1 : 2); R3.shadowMap.autoUpdate = !dark; if (dark) sun.shadow.matrix.set(0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 1);   /* no shadows, without having to prepare every material again, which froze the page */ G.far = (coarse ? [.55, .48, .4, .33, .27] : [1, 1, 1, .62, .42])[q];
+}
+/* Auto level. A phone saving battery shows only 30 pictures a second however light the game is, and lowering the picture can't change that.
+   So before going down, a few turns pass with nothing drawn: if those are slow too, it is the device's own limit (its beat), not the game. */
+const PACE = { beat: 1 / 60, probe: 0, seen: [], n: 0, stuck: 0, wait: 6 };
+const paceLimit = () => Math.max(.034, PACE.beat * 1.2);
+function probePace(raw) {
+  PACE.seen.push(raw); if (--PACE.probe) return; const L = PACE.seen.slice(2).sort((a, b) => a - b); PACE.seen = []; PACE.beat = clamp(L[L.length >> 1], 1 / 125, .036); PACE.n = 0; easy = 0;
+  if (slow > paceLimit() && quality < 4) { slow = .016; tooMuch = quality; gear(quality + 1); } else slow = PACE.beat;
+}
+function autoLevel(raw) {
+  if (raw > 1.5 || (PACE.n += raw) < 1.5) return; slow = lerp(slow, Math.min(raw, .06), Math.min(.06, raw * .6)); if (G.gfx !== 'auto') return;
+  if (slow > paceLimit() && quality < 4) { PACE.probe = 10; return; }
+  if (PACE.n > 4 && slow < PACE.beat * .8) PACE.beat = Math.max(slow, 1 / 125);                                        // battery saving was switched off
+  if (coarse && quality && G.mode === 'play' && slow > PACE.beat * 1.12 && (PACE.stuck += raw) > PACE.wait) { PACE.stuck = 0; PACE.wait = Math.min(240, PACE.wait * 3); PACE.probe = 10; return; }   // not keeping up with the beat: is the beat itself slower? asked less and less often
+  if (coarse && G.mode === 'play') { easy = slow < Math.max(.0185, PACE.beat * 1.12) ? easy + raw : 0; if (easy > 14 && quality - 1 > tooMuch) { easy = 0; PACE.n = 0; gear(quality - 1); } }   // a phone that keeps up gets a better picture, but never one it already struggled with
 }
 function setGfx(v) { G.gfx = v; try { localStorage.setItem('tanjung-gfx', v); } catch (e) { } gear(v === 'light' ? 3 : v === 'medium' ? 1 : v === 'auto' && coarse ? 1 : 0); tooMuch = -1; slow = 0; }
 
@@ -298,9 +313,8 @@ async function boot() {
   const gl = R3.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), noCard = info && /swiftshader|software|llvmpipe|basic render/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL) || ''); if (noCard && G.gfx === 'auto') gear(4);   // the browser is drawing without the graphics card
   await firstAreas(P.x, P.z, 340, k => { $('load').textContent = `Laying out George Town… ${Math.round(50 + k * 25)}%`; });
   await warmUp(k => { $('load').textContent = `Painting the shophouses… ${Math.round(75 + k * 25)}%`; }); if (G.gfx === 'auto' && !noCard) await tryOut(); slow = 0; $('load').hidden = !noCard; if (noCard) $('load').textContent = coarse ? 'This browser may run the game slowly. Try opening the link in Chrome or Safari.' : 'The game will be slow: this browser is not using your graphics card. In the browser settings, search for “graphics acceleration”, switch it on and restart the browser.'; $('ready').hidden = false;
-  let last = performance.now(), n = 0; const loop = now => { requestAnimationFrame(loop); const raw = Math.max(0, (now - last) / 1000), dt = Math.min(.05, raw); last = now; if (G.mode === 'title') { G.t += dt; G.hour = 18.25; penangStep(dt); for (const o of cars) if (o.mode === 'traffic') trafficBrain(o, dt, P); hitCars(); for (const p of peds) pedBrain(p, dt, P, cam); stepAnimals(dt, cam); titleCam(G.t); } else if (G.mode === 'play' || G.mode === 'down') { step(dt); moveCam(dt); hud(dt); } else if (G.mode === 'pause' || G.mode === 'map') return; draw(dt);
-    if (raw < 1.5 && (n += raw) > 1.5) { slow = lerp(slow, Math.min(raw, .06), Math.min(.06, raw * .6)); if (slow > .034 && quality < 4 && G.gfx === 'auto') { slow = .016; n = 0; easy = 0; tooMuch = quality; gear(quality + 1); }
-      if (coarse && G.gfx === 'auto' && G.mode === 'play') { easy = slow < .0185 ? easy + raw : 0; if (easy > 14 && quality - 1 > tooMuch) { easy = 0; n = 0; gear(quality - 1); } }   /* a phone that keeps up gets a better picture, but never one it already struggled with */ } G.fps = lerp(G.fps || 60, 1 / Math.max(.004, raw), .03); }; requestAnimationFrame(loop);
+  let last = performance.now(); const loop = now => { requestAnimationFrame(loop); const raw = Math.max(0, (now - last) / 1000), dt = Math.min(.05, raw); last = now; if (PACE.probe > 0 && G.mode !== 'pause' && G.mode !== 'map') return probePace(raw); if (G.mode === 'title') { G.t += dt; G.hour = 18.25; penangStep(dt); for (const o of cars) if (o.mode === 'traffic') trafficBrain(o, dt, P); hitCars(); for (const p of peds) pedBrain(p, dt, P, cam); stepAnimals(dt, cam); titleCam(G.t); } else if (G.mode === 'play' || G.mode === 'down') { step(dt); moveCam(dt); hud(dt); } else if (G.mode === 'pause' || G.mode === 'map') return; draw(dt);
+    autoLevel(raw); G.fps = lerp(G.fps || 60, 1 / Math.max(.004, raw), .03); }; requestAnimationFrame(loop);
 }
 window.TH = { P, G, cam, cars, peds, animals, step, draw, moveCam, hud, crime, startMission, nextStep, begin, get cops() { return cops; }, get R3() { return R3; } };
 const go = () => setTimeout(boot, 30); (document.fonts && document.fonts.load ? Promise.race([Promise.all([document.fonts.load('40px Bungee'), document.fonts.load('700 20px "Barlow Condensed"')]), new Promise(r => setTimeout(r, 2500))]) : Promise.resolve()).then(go, go);
