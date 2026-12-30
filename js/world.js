@@ -3,6 +3,14 @@
    Units are metres. +x is east, +z is south. A heading h faces (sin h, cos h). */
 
 const coarse = matchMedia('(pointer:coarse)').matches;
+/* phones: the same shape with nearby corners joined, for things too far away to tell. Only the list of triangles is new, so it costs little memory */
+function thin(g, cell, soft) {
+  const { position: P, normal: N, uv: U, tint: T, color: C } = g.attributes, seen = new Map(), to = new Uint32Array(P.count), I = g.index ? g.index.array : null, n = I ? I.length : P.count, out = [], r = v => Math.round(v / cell), unit = a => a && a.normalized ? (a.array instanceof Int8Array ? 127 : a.array instanceof Uint16Array ? 65535 : 255) : 1, nu = unit(N), uu = unit(U);
+  for (let i = 0; i < P.count; i++) { const k = [r(P.getX(i)), r(P.getY(i)), r(P.getZ(i)), ...(soft ? [] : [Math.round(N.getX(i) / nu * .8), Math.round(N.getY(i) / nu * .8), Math.round(N.getZ(i) / nu * .8)]), U ? Math.round(U.getX(i) / uu * 6) + '/' + Math.round(U.getY(i) / uu * 6) : 0, T ? T.getX(i) : 0, C ? Math.round(C.getX(i) * 12) + '/' + Math.round(C.getY(i) * 12) + '/' + Math.round(C.getZ(i) * 12) : 0].join(); let q = seen.get(k); if (q === undefined) seen.set(k, q = i); to[i] = q; }
+  for (let i = 0; i < n; i += 3) { const a = to[I ? I[i] : i], b = to[I ? I[i + 1] : i + 1], c = to[I ? I[i + 2] : i + 2]; if (a !== b && b !== c && a !== c) out.push(a, b, c); }
+  const o = new THREE.BufferGeometry(); for (const a in g.attributes) o.setAttribute(a, g.attributes[a]); o.setIndex(out); if (g.morphAttributes.position) { o.morphAttributes.position = g.morphAttributes.position; o.morphTargetsRelative = g.morphTargetsRelative; } o.boundingSphere = g.boundingSphere; return o;
+}
+const smallCanvas = (w, h, f) => coarse ? canvas(w / 2, h / 2, g => { g.scale(.5, .5); f(g, w, h); }) : canvas(w, h, f);   // a picture at half size on phones
 { const C = THREE.ShaderChunk; C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace('bvec4 inFrustumVec = bvec4 ( shadowCoord.x >= 0.0, shadowCoord.x <= 1.0, shadowCoord.y >= 0.0, shadowCoord.y <= 1.0 );', 'bvec4 inFrustumVec = bvec4 ( shadowCoord.x >= 0.004, shadowCoord.x <= 0.996, shadowCoord.y >= 0.004, shadowCoord.y <= 0.996 );'); }   // drop the unreliable rim of the shadow map
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -432,7 +440,7 @@ function lightWorld(scene) {
   })); sea.position.y = WATER; scene.add(sea);
 
   hemi = new THREE.HemisphereLight('#cfe4ff', '#9a8a68', .7); scene.add(hemi);
-  sun = new THREE.DirectionalLight('#fff', 1.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const S = 95; Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 10, far: 520 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .06; scene.add(sun, sun.target);
+  sun = new THREE.DirectionalLight('#fff', 1.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const S = 95; Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 10, far: 520 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = coarse ? .14 : .06; scene.add(sun, sun.target);
 }
 
 /* ---------- time of day ---------- */

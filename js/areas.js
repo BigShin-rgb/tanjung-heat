@@ -68,10 +68,11 @@ function divideWorld(scene) {
   later(() => { for (const k in batches) delete batches[k]; });
 }
 const LEAFSHADE = {}, leafShade = k => LEAFSHADE[k] || (LEAFSHADE[k] = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: cityMats[k].map, alphaTest: .45, side: THREE.DoubleSide }));
+const NEARER = { gloss: 330, lantern: 240, wire: 260, names: 330, board: 600, mural: 400, glow: 760 };   // phones: how far away each of these is still worth drawing, before the picture level shortens it
 function cityMesh(k, geo, small) {
   const m = new THREE.Mesh(geo, cityMats[k]); m.matrixAutoUpdate = false; m.visible = false;
   if (small) { m.userData.far = coarse ? 55 : 105; m.userData.shade = !coarse; m.receiveShadow = true; m.castShadow = false; blocks.push(m); }
-  else { wide.push(m); m.castShadow = !['ground', 'tile', 'wire', 'mural', 'lantern'].includes(k) && !(coarse && k === 'gloss'); m.receiveShadow = k !== 'glow'; if (k === 'foliage' || k === 'frond') m.customDepthMaterial = leafShade(k); }
+  else { if (coarse && NEARER[k]) m.userData.far = NEARER[k]; wide.push(m); m.castShadow = !['ground', 'tile', 'wire', 'mural', 'lantern'].includes(k) && !(coarse && k === 'gloss'); m.receiveShadow = k !== 'glow'; if (k === 'foliage' || k === 'frond') m.customDepthMaterial = leafShade(k); }
   stream.scene.add(m); return m;
 }
 /* makes one layer of one area, pausing wherever the caller likes */
@@ -81,12 +82,13 @@ function* makeLayer(a, layer) {
     const little = LITTLE.includes(k); if (small && !little) continue; const { f, g, n } = a.k[k], piles = new Map(), cell = small ? 44 : ['plain', 'gloss', 'foliage', 'frond', 'lantern', 'glow'].includes(k) ? 110 : 220;
     for (let i = 0; i < n; i++) {
       const q = shapeBox(f, g, i); if (little) { const dx = q[1] - q[0], dy = q[3] - q[2], dz = q[5] - q[4]; if (!small && q[3] < 6 && dx * dx + dy * dy + dz * dz < 1.68) continue; if (small && q[2] >= 6) continue; }
-      const id = Math.floor((q[0] + q[1]) / 2 / cell) + ',' + Math.floor((q[4] + q[5]) / 2 / cell); let p = piles.get(id); if (!p) piles.set(id, p = new Pile(!!cityMats[k].map)); openShape(f, g, i); pour(p, little ? (small ? 1 : 2) : 0);
-      if (p.v > 30000) { piles.delete(id); out.push([k, p.geometry()]); yield; } else if (i % 24 === 23) yield;
+      let mid = 0; if (coarse && little && !small) { const dx = q[1] - q[0], dy = q[3] - q[2], dz = q[5] - q[4]; mid = dx * dx + dy * dy + dz * dz < 30; }   /* phones: middling things get their own mesh, which is left out from afar */
+      const id = (mid ? 'm' : '') + Math.floor((q[0] + q[1]) / 2 / cell) + ',' + Math.floor((q[4] + q[5]) / 2 / cell); let p = piles.get(id); if (!p) { piles.set(id, p = new Pile(!!cityMats[k].map)); p.mid = mid; } openShape(f, g, i); pour(p, little ? (small ? 1 : 2) : 0);
+      if (p.v > 30000) { piles.delete(id); out.push([k, p.geometry(), p.mid]); yield; } else if (i % 24 === 23) yield;
     }
-    for (const p of piles.values()) if (p.i) { out.push([k, p.geometry()]); yield; }
+    for (const p of piles.values()) if (p.i) { out.push([k, p.geometry(), p.mid]); yield; }
   }
-  a[layer] = out.map(([k, geo]) => cityMesh(k, geo, small)); stream.made++;
+  a[layer] = out.map(([k, geo, mid]) => { const m = cityMesh(k, geo, small); if (mid) m.userData.far = 210; return m; }); stream.made++;
 }
 function dropLayer(a, layer) { const L = new Set(a[layer]), from = layer === 'small' ? blocks : wide; for (const m of L) { stream.scene.remove(m); m.geometry.dispose(); } let j = 0; for (const m of from) if (!L.has(m)) from[j++] = m; from.length = j; a[layer] = null; stream.gone++; }
 

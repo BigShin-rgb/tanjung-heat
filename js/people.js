@@ -36,11 +36,12 @@ for (const k in CAST) {
   c.tex = [pixel(120, 104, 92), pixel(128, 128, 40), pixel(20, 16, 14, 0)]; c.tex[0].encoding = c.tex[2].encoding = THREE.sRGBEncoding; for (const q of ['p', 'n', 'u', 'i', 'w', 't', 'm', 'ix']) delete c[q];
 }
 const castLoad = { n: 0, of: Object.keys(CAST).length, wait: [] };
-async function castTex(k, L) {                                 // called by each js/cast-*.js as it arrives
-  try { await Promise.all(L.map(async (s, i) => { if (!s) return; const b = new Blob([unpack(s, Uint8Array)], { type: 'image/webp' }), O = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; let im = await createImageBitmap(b, O); if (coarse) { const w = im.width >> 1, h = im.height >> 1; im.close(); im = await createImageBitmap(b, { ...O, resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }); } const t = CAST[k].tex[i]; t.dispose(); t.image = im; t.needsUpdate = true; })); } catch (e) { console.warn('people texture', k, e); }
+async function castTex(k, L, small) {                                 // called by each js/cast-*.js as it arrives
+  try { await Promise.all(L.map(async (s, i) => { if (!s) return; const b = new Blob([unpack(s, Uint8Array)], { type: 'image/webp' }), O = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; let im; try { im = await createImageBitmap(b, O); } catch (e) { im = await new Promise((r, no) => { const q = new Image(); q.onload = () => r(q); q.onerror = no; q.src = URL.createObjectURL(b); }); }   /* older iPhones */
+    if (coarse && !small && im.close) { const w = im.width >> 1, h = im.height >> 1; im.close(); im = await createImageBitmap(b, { ...O, resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }); } const t = CAST[k].tex[i]; t.dispose(); t.image = im; t.needsUpdate = true; })); } catch (e) { console.warn('people texture', k, e); }
   castLoad.n++; if (castLoad.n >= castLoad.of) castLoad.wait.splice(0).forEach(f => f());
 }
-{ const first = ['aiman', 'suet']; for (const k of [...first, ...Object.keys(CAST).filter(q => !first.includes(q))]) { const s = document.createElement('script'); s.src = `js/cast-${k}.js`; s.async = true; s.onerror = () => castTex(k, []); document.head.append(s); } }
+{ const first = ['aiman', 'suet']; for (const k of [...first, ...Object.keys(CAST).filter(q => !first.includes(q))]) { const s = document.createElement('script'); s.src = `js/${coarse ? 'small' : 'cast'}-${k}.js`; s.async = true; s.onerror = () => castTex(k, []); document.head.append(s); } }
 
 /* ---------- skin and cloth ---------- */
 const WHITE = new THREE.Vector4(1, 1, 1, 0);
@@ -132,4 +133,4 @@ function pose(p, m, sp, dt) {
   }
   p.B[ROOT].position.y = c.rootY * lerp(rootY, 1, pL);
 }
-const near45 = (p, d) => { const n = d < (coarse ? 25 : 45); if (n !== p.near) { p.near = n; for (const q of p.parts) q.castShadow = n; for (const q of p.fine) q.visible = n; } };
+const near45 = (p, d) => { const n = d < (coarse ? 25 : 45); if (n !== p.near) { p.near = n; for (const q of p.parts) q.castShadow = n; for (const q of p.fine) q.visible = n; } if (coarse) { const f = d > 13 ? 2 : d > 5 ? 1 : 0; if (f !== p.thin) { p.thin = f; const q = p.r.children.find(o => o.isSkinnedMesh), c = p.c; if (q) q.geometry = f === 2 ? c.thin2 || (c.thin2 = thin(c.geo[0], .06, 1)) : f ? c.thin1 || (c.thin1 = thin(c.geo[0], .02, 1)) : c.geo[0]; } } };

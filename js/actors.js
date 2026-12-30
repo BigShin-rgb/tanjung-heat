@@ -8,7 +8,7 @@ function makeCar(type, x, z, h, mode = 'traffic', col) {
   const T = TYPES[type]; col = col || pick(T.col || PAINT); const G = carGeos(type, col), g = new THREE.Group(), body = new THREE.Group();
   const m = new THREE.Mesh(G.body, carMat); m.castShadow = true; m.receiveShadow = true; const gm = new THREE.Mesh(G.glass, glassMat), tm = new THREE.Mesh(G.trim, trimMat), bl = new THREE.Mesh(blobGeo, blobMat); bl.scale.set(T.W * 1.35, 1, T.L * 1.16); bl.position.y = .05; body.add(m, new THREE.Mesh(G.light, lightMat), gm, tm); g.add(body, bl);
   const wheels = G.wheels.map(([a, b, c, s, w = 1], i) => { const p = new THREE.Group(), q = new THREE.Mesh(wheelGeo, trimMat); q.scale.set(w * s, s, s); p.position.set(a, b, c); p.add(q); g.add(p); return { p, q, front: i < 2 && c > 0 }; });
-  const c = { type, T, col, g, body, wheels, x, z, y: Math.max(0, groundAt(x, z)), h, vx: 0, vz: 0, vy: 0, steer: 0, hp: T.hp, mode, r: T.W * .56 + .1, off: T.L * .27, pitch: 0, roll: 0, spin: 0, slope: 0, slip: 0, fspeed: 0, settled: 0, stun: 0, blocked: 0, ghost: 0, curb: 0, driver: mode !== 'parked' };
+  const c = { type, T, col, g, body, wheels, G_: G, x, z, y: Math.max(0, groundAt(x, z)), h, vx: 0, vz: 0, vy: 0, steer: 0, hp: T.hp, mode, r: T.W * .56 + .1, off: T.L * .27, pitch: 0, roll: 0, spin: 0, slope: 0, slip: 0, fspeed: 0, settled: 0, stun: 0, blocked: 0, ghost: 0, curb: 0, driver: mode !== 'parked' };
   if (T.bus) c.off = 3.6;
   if (type === 'police') { c.beacon = [['#ff2a2a', -.32], ['#2a62ff', .32]].map(([k, a]) => { const q = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({ color: k })); q.scale.set(.6, .14, .26); q.position.set(a, T.H + .08, -.3); body.add(q); return q; }); }
   if (T.bike && c.driver) seatRider(c, makePerson(T.pedal ? pick(LOOKS.filter(l => l.k === 'uncle')) : randomLook(1)));
@@ -48,11 +48,23 @@ function moveCar(c, dt) {
   else { c.y = ny; c.air = ny - g > .12; }
   c.slope = gf > -50 && gb > -50 && !c.air ? (gf - gb) / (c.T.L * .64) : 0; c.pitch = lerp(c.pitch, -Math.atan(c.slope), Math.min(1, dt * 9)); c.curb = lerp(c.curb, curb(c.x, c.z), Math.min(1, dt * 14));
 }
+/* phones: a car some way off is one simple shape instead of eight or more detailed ones */
+const liteMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+function carLite(G) {
+  if (G.lite) return G.lite; const p = [], n = [], k = [], v = V3(), put = (g, M, col) => { const { position: P, normal: N, color: C } = g.attributes, I = g.index, L = I ? I.count : P.count; for (let i = 0; i < L; i++) { const j = I ? I.getX(i) : i; v.set(P.getX(j), P.getY(j), P.getZ(j)); if (M) v.applyMatrix4(M); p.push(v.x, v.y, v.z); v.set(N.getX(j), N.getY(j), N.getZ(j)); if (M) v.transformDirection(M); n.push(v.x, v.y, v.z); col ? k.push(col.r, col.g, col.b) : k.push(C.getX(j), C.getY(j), C.getZ(j)); } };
+  for (const q of ['body', 'trim', 'glass', 'light']) if (G[q] && G[q].attributes && G[q].attributes.position) put(G[q]); const o = new THREE.BufferGeometry(), F = (a, l) => o.setAttribute(a, new THREE.Float32BufferAttribute(l, 3)), W = new THREE.CylinderGeometry(1, 1, 1, 10), dark = lin('#1d1f20'); for (const [x, y, z, s, w = 1] of G.wheels) put(W, mat(x, y, z, .335 * s, .22 * w * s, .335 * s, 0, 0, Math.PI / 2), dark);
+  F('position', p); F('normal', n); F('color', k); const g = thin(o, .13), seen = new Map(), I = g.index.array, ix = [], P = [], N = [], C = []; for (const i of I) { let q = seen.get(i); if (q === undefined) { seen.set(i, q = seen.size); P.push(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); N.push(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]); C.push(k[i * 3], k[i * 3 + 1], k[i * 3 + 2]); } ix.push(q); }
+  const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); r.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); r.setIndex(ix); return G.lite = r;
+}
+function liteCar(c, d) {
+  const f = d > (c.lite_ ? 22 : 26) && c !== P.car && !c.boomed; if (f === !!c.lite_) return; c.lite_ = f; if (f && !c.liteM) { c.liteM = new THREE.Mesh(carLite(c.G_), liteMat); c.liteM.castShadow = true; c.body.add(c.liteM); }
+  for (let i = 0; i < 4; i++) c.body.children[i].visible = !f && !(i === 1 && c.boomed); if (c.liteM) c.liteM.visible = f; for (const w of c.wheels) w.p.visible = !f; c.farW = undefined;
+}
 function drawCar(c, dt, t, cam) {
-  const d = hyp(c.x - cam.x, c.z - cam.z); c.g.visible = d < 330; if (!c.g.visible) return;
+  const d = hyp(c.x - cam.x, c.z - cam.z); c.g.visible = d < (coarse ? 200 : 330); if (!c.g.visible) return;
   c.g.position.set(c.x, c.y + c.curb, c.z); c.g.rotation.set(0, c.h, 0); c.g.rotation.order = 'YXZ'; c.g.rotation.x = c.pitch; c.body.rotation.z = c.roll;
   c.roll2 = (c.roll2 || 0) + (c.fspeed || 0) * dt / .33; for (const w of c.wheels) { w.q.rotation.x = c.roll2; if (w.front) w.p.rotation.y = c.steer * .45; }
-  if (c.rider && c.rider.state === undefined && c.rider !== me) near45(c.rider, d); if (c.wheels.length && c.farW !== (d > 130)) { c.farW = d > 130; for (const w of c.wheels) w.p.visible = !c.farW; }
+  if (c.rider && c.rider.state === undefined && c.rider !== me) near45(c.rider, d); if (coarse) liteCar(c, d); if (!c.lite_ && c.wheels.length && c.farW !== (d > 130)) { c.farW = d > 130; for (const w of c.wheels) w.p.visible = !c.farW; }
   if (c.beacon) { const on = c.siren; c.beacon[0].visible = !on || Math.sin(t * 16) > 0; c.beacon[1].visible = !on || Math.sin(t * 16) <= 0; }
   if (c.hp < c.T.hp * .4 && Math.random() < dt * 14) puff(c.x + Math.sin(c.h) * c.T.L * .4, c.y + 1, c.z + Math.cos(c.h) * c.T.L * .4, c.hp < c.T.hp * .15 ? '#ff8a2a' : '#4a4a4a', 1.1, 1.6);
 }

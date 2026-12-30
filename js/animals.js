@@ -77,7 +77,7 @@ function sculpt(name) {
     for (let v = 0; v <= nv; v++) for (let u = 0; u <= nu; u++) { const a = u / nu * Math.PI * 2, t = v / nv, z = lerp(S.wrap[0], S.wrap[1], t), r = rad(a, z) + .023 + Math.sin(t * Math.PI) * .005 + Math.sin(a * 9 + t * 3) * .0009; P.push(Math.sin(a) * r, cy + Math.cos(a) * r, z); N.push(Math.sin(a), Math.cos(a), 0); U.push(u / nu * 9, t * 2.2); const k = smooth(-.09, .02, z); SI.push(A_PEL, A_CHE, 0, 0); SW.push(1 - k, k, 0, 0); if (u < nu && v < nv) { const q = v * (nu + 1) + u; I.push(q, q + 1, q + nu + 1, q + 1, q + nu + 2, q + nu + 1); } }
     const g = S.band = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.setIndex(I); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .2, 0), .6);
   }
-  S.bones = bones; S.geo = S.cell.map(mesh); S.front = front; S.inv = bones.map(b => new THREE.Matrix4().makeTranslation(-b.p[0], -b.p[1], -b.p[2]));
+  S.bones = bones; if (coarse) { const m = mesh(S.cell[1]); S.geo = [m, m]; } else S.geo = S.cell.map(mesh); S.front = front; S.inv = bones.map(b => new THREE.Matrix4().makeTranslation(-b.p[0], -b.p[1], -b.p[2]));
   S.leg = [S.F, S.F, S.R, S.R].map(q => { const a = (p, r) => Math.atan2(p[2] - r[2], p[1] - r[1]), l = (p, r) => hyp(p[1] - r[1], p[2] - r[2]); return { A: q[0], C: q[2], l1: l(q[1], q[0]), l2: l(q[2], q[1]), a1: a(q[1], q[0]), a2: a(q[2], q[1]), bend: Math.sign(wrap(a(q[1], q[0]) - a(q[2], q[0]))) }; });
 }
 
